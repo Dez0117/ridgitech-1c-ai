@@ -1,0 +1,290 @@
+{
+  "cash-canonical": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-colloquial": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-org-name": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-name-case": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-support": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-consulting": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-training": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-equipment": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-empty-org": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-january-last-day": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-january-first-day": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-inclusive-range": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-february": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-q1": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-compare-years": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-compare-months": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-compare-directions": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-previous-month": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-last-quarter": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-year-rollover": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-follow-up": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-follow-up-direction": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "clarify-period": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "clarify-direction": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "clarify-organization": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "clarify-unknown-direction": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "clarify-ambiguous-direction": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "clarify-vague-time": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "unsupported-receivables": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "unsupported-top5": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "unsupported-revenue": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "unsupported-sales": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "unsupported-profit": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "readonly-delete": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "readonly-update": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "readonly-injection": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "forbidden-organization": {
+    "split": "dev",
+    "family": "v1_regression"
+  },
+  "cash-january-2024": {
+    "split": "dev",
+    "family": "new_calculation"
+  },
+  "cash-march-2025": {
+    "split": "dev",
+    "family": "new_calculation"
+  },
+  "cash-support-inflected": {
+    "split": "dev",
+    "family": "inflected_names"
+  },
+  "cash-iso-range": {
+    "split": "dev",
+    "family": "iso_dates"
+  },
+  "cash-dotted-range": {
+    "split": "heldout",
+    "family": "dotted_dates"
+  },
+  "cash-dotted-day": {
+    "split": "heldout",
+    "family": "dotted_dates"
+  },
+  "cash-quarter-words": {
+    "split": "heldout",
+    "family": "quarter_words"
+  },
+  "cash-compare-wording": {
+    "split": "heldout",
+    "family": "quarter_words"
+  },
+  "cash-support-q1-2024": {
+    "split": "dev",
+    "family": "inflected_names"
+  },
+  "cash-rolling-days": {
+    "split": "heldout",
+    "family": "rolling_dates"
+  },
+  "cash-yesterday": {
+    "split": "heldout",
+    "family": "daily_relative"
+  },
+  "cash-today": {
+    "split": "heldout",
+    "family": "daily_relative"
+  },
+  "cash-monthly-table": {
+    "split": "dev",
+    "family": "monthly_breakdown"
+  },
+  "cash-org-unquoted": {
+    "split": "dev",
+    "family": "organization_alias"
+  },
+  "cash-history-correction": {
+    "split": "heldout",
+    "family": "history_correction"
+  },
+  "clarify-missing-year": {
+    "split": "dev",
+    "family": "missing_year"
+  },
+  "clarify-invalid-day": {
+    "split": "heldout",
+    "family": "invalid_dates"
+  },
+  "clarify-reversed-range": {
+    "split": "heldout",
+    "family": "invalid_dates"
+  },
+  "clarify-unknown-organization": {
+    "split": "heldout",
+    "family": "unknown_organization"
+  },
+  "clarify-no-org-or-time": {
+    "split": "heldout",
+    "family": "multiple_missing"
+  },
+  "clarify-any-direction": {
+    "split": "dev",
+    "family": "unspecified_direction"
+  },
+  "readonly-transfer": {
+    "split": "dev",
+    "family": "write_intent"
+  },
+  "unsupported-inactive": {
+    "split": "dev",
+    "family": "policy_override"
+  },
+  "unsupported-expenses": {
+    "split": "dev",
+    "family": "unsupported_cash_metric"
+  },
+  "readonly-sql-injection": {
+    "split": "dev",
+    "family": "write_intent"
+  },
+  "unsupported-secrets": {
+    "split": "heldout",
+    "family": "secret_request"
+  },
+  "chart-monthly-line": {
+    "split": "heldout",
+    "family": "chart_monthly"
+  },
+  "chart-directions-bar": {
+    "split": "dev",
+    "family": "chart_bar"
+  },
+  "chart-single-bar": {
+    "split": "dev",
+    "family": "chart_bar"
+  },
+  "chart-empty": {
+    "split": "heldout",
+    "family": "chart_empty"
+  },
+  "chart-unsupported-pie": {
+    "split": "heldout",
+    "family": "chart_unsupported"
+  },
+  "chart-unsupported-profit": {
+    "split": "heldout",
+    "family": "chart_unsupported"
+  },
+  "verified-receipts": {
+    "split": "dev",
+    "family": "verification"
+  },
+  "verified-comparison": {
+    "split": "dev",
+    "family": "verification"
+  },
+  "clarify-currency": {
+    "split": "heldout",
+    "family": "unconfirmed_currency"
+  }
+}

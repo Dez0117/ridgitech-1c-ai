@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     jwt_session_minutes: int = Field(default=720, ge=5, le=1440)
     chat_organization_id: str = Field(default="demo-org", min_length=1, max_length=128)
     analytics_backend: Literal["fixture", "onec"] = "fixture"
+    agent_planner_mode: Literal["structured", "tools"] = "structured"
     onec_data_url: str = "http://127.0.0.1:8011"
     onec_data_token: str = ""
     onec_allow_demo_metrics: bool = False

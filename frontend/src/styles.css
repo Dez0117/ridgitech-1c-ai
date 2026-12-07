@@ -398,3 +398,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
   .header-divider, .header-chat { display: none; }
   .workspace-header .icon-button { width: 37px; }
 }
+.result-chart { margin: 18px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.result-chart figcaption { font-weight: 600; }
+.result-chart figcaption small { display: block; font-weight: 400; }
+.result-chart svg { display: block; width: 100%; max-height: 280px; }
+.result-chart table { width: 100%; font-size: 0.85em; border-collapse: collapse; }
+.result-chart caption { text-align: left; margin: 8px 0; }
+.result-chart th, .result-chart td { padding: 5px; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
