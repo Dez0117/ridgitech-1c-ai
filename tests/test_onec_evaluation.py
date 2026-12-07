@@ -144,7 +144,7 @@ def test_real_eval_routes_through_http_adapter_and_closes_clients():
                     expect=Expected(status="completed", totals=["0.30"], units=["ед. учёта"]))
     import asyncio
     with TemporaryDirectory() as folder, patch("backend.integrations.onec_data_backend.OneCDataBackend", side_effect=create):
-        summary = asyncio.run(evaluate(Planner(), [case], settings=AgentSettings(), output=Path(folder),
+        summary = asyncio.run(evaluate(Planner(), [case], settings=AgentSettings(planner_mode="tools"), output=Path(folder),
             provider_config={"model": "test-only"}, backend="onec", allow_demo_metrics=True))
         assert summary["passed"] == 1, (Path(folder) / "results.jsonl").read_text()
         manifest = json.loads((Path(folder) / "manifest.json").read_text())

@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from agent.graph import AnalyticsAgent
+from agent.models import AgentSettings
 from backend.integrations.onec_data_backend import OneCDataBackend
 from backend.integrations.agent_service import AgentService
 from backend.config import settings
@@ -62,13 +63,13 @@ async def check(args):
                 "semantic_version": definition["semantic_version"], "catalog_version": definition["catalog_version"],
                 "steps": [{"step_id": "receipts", "tool": "get_cash_receipts_by_direction", "arguments": parameters}],
             }
-            result = await AnalyticsAgent(CheckPlanner(plan=plan), backend).arun(
+            result = await AnalyticsAgent(CheckPlanner(plan=plan), backend, settings=AgentSettings(planner_mode="tools")).arun(
                 "Контрольный расчёт поступлений", context, current_date=date.today(),
                 selected_organization_id=organization["id"],
             )
             if result.status != "completed" or not result.results or result.results[0]["data"] != direct.data:
                 raise ValueError("Сквозная проверка графа не пройдена: " + result.message)
-            with patch.object(settings, "analytics_backend", "onec"), patch.object(settings, "onec_data_url", args.url), patch.object(settings, "onec_data_token", os.environ.get("ONEC_DATA_TOKEN", "")), patch.object(settings, "onec_allow_demo_metrics", args.allow_demo), patch("backend.integrations.agent_service.create_qwen_model", return_value=CheckPlanner(plan=plan)):
+            with patch.object(settings, "agent_planner_mode", "tools"), patch.object(settings, "analytics_backend", "onec"), patch.object(settings, "onec_data_url", args.url), patch.object(settings, "onec_data_token", os.environ.get("ONEC_DATA_TOKEN", "")), patch.object(settings, "onec_allow_demo_metrics", args.allow_demo), patch("backend.integrations.agent_service.create_qwen_model", return_value=CheckPlanner(plan=plan)):
                 integrated = await AgentService().run("Контрольный расчёт поступлений", organization_id=organization["id"], history="")
             if integrated.status != "completed" or integrated.results[0]["data"] != direct.data:
                 raise ValueError("Проверка подключения AgentService не пройдена: " + integrated.message)

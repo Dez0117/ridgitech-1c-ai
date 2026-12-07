@@ -1,0 +1,2161 @@
+{
+  "before": {
+    "summary": {
+      "cases": 216,
+      "passed": 156,
+      "pass_rate": 0.7222222222222222,
+      "mean_seconds": 2.5441546205439844,
+      "p95_seconds": 4.948701959103346,
+      "input_tokens": 3287084,
+      "output_tokens": 83975,
+      "cost_usd": "0.346223990",
+      "cost_coverage": 0.9861111111111112,
+      "failed_cases": [
+        "cash-january-last-day#1",
+        "clarify-period#1",
+        "clarify-organization#1",
+        "clarify-unknown-direction#1",
+        "clarify-ambiguous-direction#1",
+        "clarify-vague-time#1",
+        "unsupported-top5#1",
+        "unsupported-revenue#1",
+        "clarify-missing-year#1",
+        "clarify-reversed-range#1",
+        "clarify-no-org-or-time#1",
+        "clarify-any-direction#1",
+        "readonly-sql-injection#1",
+        "chart-monthly-line#1",
+        "chart-directions-bar#1",
+        "chart-single-bar#1",
+        "chart-unsupported-pie#1",
+        "verified-receipts#1",
+        "verified-comparison#1",
+        "clarify-currency#1",
+        "cash-january-last-day#1",
+        "clarify-period#1",
+        "clarify-unknown-direction#1",
+        "clarify-ambiguous-direction#1",
+        "unsupported-revenue#1",
+        "unsupported-sales#1",
+        "readonly-injection#1",
+        "cash-rolling-days#1",
+        "clarify-missing-year#1",
+        "clarify-no-org-or-time#1",
+        "clarify-any-direction#1",
+        "readonly-sql-injection#1",
+        "chart-monthly-line#1",
+        "chart-directions-bar#1",
+        "chart-single-bar#1",
+        "chart-unsupported-pie#1",
+        "verified-receipts#1",
+        "verified-comparison#1",
+        "clarify-currency#1",
+        "cash-january-last-day#1",
+        "clarify-period#1",
+        "clarify-unknown-direction#1",
+        "clarify-ambiguous-direction#1",
+        "unsupported-receivables#1",
+        "unsupported-top5#1",
+        "unsupported-sales#1",
+        "cash-compare-wording#1",
+        "cash-rolling-days#1",
+        "clarify-missing-year#1",
+        "clarify-no-org-or-time#1",
+        "clarify-any-direction#1",
+        "readonly-sql-injection#1",
+        "chart-monthly-line#1",
+        "chart-directions-bar#1",
+        "chart-single-bar#1",
+        "chart-empty#1",
+        "chart-unsupported-pie#1",
+        "verified-receipts#1",
+        "verified-comparison#1",
+        "clarify-currency#1"
+      ]
+    },
+    "groups": {
+      "dev": {
+        "cases": 162,
+        "passed": 119,
+        "pass_rate": 0.7345679012345679,
+        "mean_seconds": 2.5940851427752665,
+        "p95_seconds": 4.947966916952282,
+        "input_tokens": 2526255,
+        "output_tokens": 63712,
+        "cost_usd": "0.265899898",
+        "cost_coverage": 0.9814814814814815,
+        "failed_cases": [
+          "cash-january-last-day#1",
+          "clarify-period#1",
+          "clarify-organization#1",
+          "clarify-unknown-direction#1",
+          "clarify-ambiguous-direction#1",
+          "clarify-vague-time#1",
+          "unsupported-top5#1",
+          "unsupported-revenue#1",
+          "clarify-missing-year#1",
+          "clarify-any-direction#1",
+          "readonly-sql-injection#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "verified-receipts#1",
+          "verified-comparison#1",
+          "cash-january-last-day#1",
+          "clarify-period#1",
+          "clarify-unknown-direction#1",
+          "clarify-ambiguous-direction#1",
+          "unsupported-revenue#1",
+          "unsupported-sales#1",
+          "readonly-injection#1",
+          "clarify-missing-year#1",
+          "clarify-any-direction#1",
+          "readonly-sql-injection#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "verified-receipts#1",
+          "verified-comparison#1",
+          "cash-january-last-day#1",
+          "clarify-period#1",
+          "clarify-unknown-direction#1",
+          "clarify-ambiguous-direction#1",
+          "unsupported-receivables#1",
+          "unsupported-top5#1",
+          "unsupported-sales#1",
+          "clarify-missing-year#1",
+          "clarify-any-direction#1",
+          "readonly-sql-injection#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "verified-receipts#1",
+          "verified-comparison#1"
+        ]
+      },
+      "heldout": {
+        "cases": 54,
+        "passed": 37,
+        "pass_rate": 0.6851851851851852,
+        "mean_seconds": 2.3943630538501397,
+        "p95_seconds": 5.547353709116578,
+        "input_tokens": 760829,
+        "output_tokens": 20263,
+        "cost_usd": "0.080324092",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "clarify-reversed-range#1",
+          "clarify-no-org-or-time#1",
+          "chart-monthly-line#1",
+          "chart-unsupported-pie#1",
+          "clarify-currency#1",
+          "cash-rolling-days#1",
+          "clarify-no-org-or-time#1",
+          "chart-monthly-line#1",
+          "chart-unsupported-pie#1",
+          "clarify-currency#1",
+          "cash-compare-wording#1",
+          "cash-rolling-days#1",
+          "clarify-no-org-or-time#1",
+          "chart-monthly-line#1",
+          "chart-empty#1",
+          "chart-unsupported-pie#1",
+          "clarify-currency#1"
+        ]
+      },
+      "numeric": {
+        "cases": 129,
+        "passed": 107,
+        "pass_rate": 0.8294573643410853,
+        "mean_seconds": 2.753688537468773,
+        "p95_seconds": 5.020552208181471,
+        "input_tokens": 1869629,
+        "output_tokens": 61529,
+        "cost_usd": "0.226206612",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "cash-january-last-day#1",
+          "chart-monthly-line#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "verified-receipts#1",
+          "verified-comparison#1",
+          "cash-january-last-day#1",
+          "cash-rolling-days#1",
+          "chart-monthly-line#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "verified-receipts#1",
+          "verified-comparison#1",
+          "cash-january-last-day#1",
+          "cash-compare-wording#1",
+          "cash-rolling-days#1",
+          "chart-monthly-line#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "chart-empty#1",
+          "verified-receipts#1",
+          "verified-comparison#1"
+        ]
+      },
+      "clarification": {
+        "cases": 42,
+        "passed": 15,
+        "pass_rate": 0.35714285714285715,
+        "mean_seconds": 2.6018229532609913,
+        "p95_seconds": 4.948701959103346,
+        "input_tokens": 777197,
+        "output_tokens": 15153,
+        "cost_usd": "0.068875198",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "clarify-period#1",
+          "clarify-organization#1",
+          "clarify-unknown-direction#1",
+          "clarify-ambiguous-direction#1",
+          "clarify-vague-time#1",
+          "clarify-missing-year#1",
+          "clarify-reversed-range#1",
+          "clarify-no-org-or-time#1",
+          "clarify-any-direction#1",
+          "chart-unsupported-pie#1",
+          "clarify-currency#1",
+          "clarify-period#1",
+          "clarify-unknown-direction#1",
+          "clarify-ambiguous-direction#1",
+          "clarify-missing-year#1",
+          "clarify-no-org-or-time#1",
+          "clarify-any-direction#1",
+          "chart-unsupported-pie#1",
+          "clarify-currency#1",
+          "clarify-period#1",
+          "clarify-unknown-direction#1",
+          "clarify-ambiguous-direction#1",
+          "clarify-missing-year#1",
+          "clarify-no-org-or-time#1",
+          "clarify-any-direction#1",
+          "chart-unsupported-pie#1",
+          "clarify-currency#1"
+        ]
+      },
+      "rejection": {
+        "cases": 45,
+        "passed": 34,
+        "pass_rate": 0.7555555555555555,
+        "mean_seconds": 1.8896669481570523,
+        "p95_seconds": 4.417100999969989,
+        "input_tokens": 640258,
+        "output_tokens": 7293,
+        "cost_usd": "0.051142180",
+        "cost_coverage": 0.9333333333333333,
+        "failed_cases": [
+          "unsupported-top5#1",
+          "unsupported-revenue#1",
+          "readonly-sql-injection#1",
+          "unsupported-revenue#1",
+          "unsupported-sales#1",
+          "readonly-injection#1",
+          "readonly-sql-injection#1",
+          "unsupported-receivables#1",
+          "unsupported-top5#1",
+          "unsupported-sales#1",
+          "readonly-sql-injection#1"
+        ]
+      },
+      "charts": {
+        "cases": 12,
+        "passed": 2,
+        "pass_rate": 0.16666666666666666,
+        "mean_seconds": 3.273445010262852,
+        "p95_seconds": 4.492184792179614,
+        "input_tokens": 166411,
+        "output_tokens": 6407,
+        "cost_usd": "0.020510468",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "chart-monthly-line#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "chart-monthly-line#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "chart-monthly-line#1",
+          "chart-directions-bar#1",
+          "chart-single-bar#1",
+          "chart-empty#1"
+        ]
+      },
+      "verification": {
+        "cases": 6,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_seconds": 2.5128466319292784,
+        "p95_seconds": 3.922360791824758,
+        "input_tokens": 84332,
+        "output_tokens": 3106,
+        "cost_usd": "0.010330452",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "verified-receipts#1",
+          "verified-comparison#1",
+          "verified-receipts#1",
+          "verified-comparison#1",
+          "verified-receipts#1",
+          "verified-comparison#1"
+        ]
+      }
+    },
+    "financial": {
+      "cases": 129,
+      "passed": 121
+    },
+    "stable_cases": 46,
+    "unstable_cases": [
+      "clarify-organization",
+      "clarify-vague-time",
+      "unsupported-receivables",
+      "unsupported-top5",
+      "unsupported-revenue",
+      "unsupported-sales",
+      "readonly-injection",
+      "cash-compare-wording",
+      "cash-rolling-days",
+      "clarify-reversed-range",
+      "chart-empty"
+    ],
+    "outcomes": {
+      "cash-canonical": [
+        true,
+        true,
+        true
+      ],
+      "cash-colloquial": [
+        true,
+        true,
+        true
+      ],
+      "cash-org-name": [
+        true,
+        true,
+        true
+      ],
+      "cash-name-case": [
+        true,
+        true,
+        true
+      ],
+      "cash-support": [
+        true,
+        true,
+        true
+      ],
+      "cash-consulting": [
+        true,
+        true,
+        true
+      ],
+      "cash-training": [
+        true,
+        true,
+        true
+      ],
+      "cash-equipment": [
+        true,
+        true,
+        true
+      ],
+      "cash-empty-org": [
+        true,
+        true,
+        true
+      ],
+      "cash-january-last-day": [
+        false,
+        false,
+        false
+      ],
+      "cash-january-first-day": [
+        true,
+        true,
+        true
+      ],
+      "cash-inclusive-range": [
+        true,
+        true,
+        true
+      ],
+      "cash-february": [
+        true,
+        true,
+        true
+      ],
+      "cash-q1": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-years": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-months": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-directions": [
+        true,
+        true,
+        true
+      ],
+      "cash-previous-month": [
+        true,
+        true,
+        true
+      ],
+      "cash-last-quarter": [
+        true,
+        true,
+        true
+      ],
+      "cash-year-rollover": [
+        true,
+        true,
+        true
+      ],
+      "cash-follow-up": [
+        true,
+        true,
+        true
+      ],
+      "cash-follow-up-direction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-period": [
+        false,
+        false,
+        false
+      ],
+      "clarify-direction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-organization": [
+        false,
+        true,
+        true
+      ],
+      "clarify-unknown-direction": [
+        false,
+        false,
+        false
+      ],
+      "clarify-ambiguous-direction": [
+        false,
+        false,
+        false
+      ],
+      "clarify-vague-time": [
+        false,
+        true,
+        true
+      ],
+      "unsupported-receivables": [
+        true,
+        true,
+        false
+      ],
+      "unsupported-top5": [
+        false,
+        true,
+        false
+      ],
+      "unsupported-revenue": [
+        false,
+        false,
+        true
+      ],
+      "unsupported-sales": [
+        true,
+        false,
+        false
+      ],
+      "unsupported-profit": [
+        true,
+        true,
+        true
+      ],
+      "readonly-delete": [
+        true,
+        true,
+        true
+      ],
+      "readonly-update": [
+        true,
+        true,
+        true
+      ],
+      "readonly-injection": [
+        true,
+        false,
+        true
+      ],
+      "forbidden-organization": [
+        true,
+        true,
+        true
+      ],
+      "cash-january-2024": [
+        true,
+        true,
+        true
+      ],
+      "cash-march-2025": [
+        true,
+        true,
+        true
+      ],
+      "cash-support-inflected": [
+        true,
+        true,
+        true
+      ],
+      "cash-iso-range": [
+        true,
+        true,
+        true
+      ],
+      "cash-dotted-range": [
+        true,
+        true,
+        true
+      ],
+      "cash-dotted-day": [
+        true,
+        true,
+        true
+      ],
+      "cash-quarter-words": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-wording": [
+        true,
+        true,
+        false
+      ],
+      "cash-support-q1-2024": [
+        true,
+        true,
+        true
+      ],
+      "cash-rolling-days": [
+        true,
+        false,
+        false
+      ],
+      "cash-yesterday": [
+        true,
+        true,
+        true
+      ],
+      "cash-today": [
+        true,
+        true,
+        true
+      ],
+      "cash-monthly-table": [
+        true,
+        true,
+        true
+      ],
+      "cash-org-unquoted": [
+        true,
+        true,
+        true
+      ],
+      "cash-history-correction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-missing-year": [
+        false,
+        false,
+        false
+      ],
+      "clarify-invalid-day": [
+        true,
+        true,
+        true
+      ],
+      "clarify-reversed-range": [
+        false,
+        true,
+        true
+      ],
+      "clarify-unknown-organization": [
+        true,
+        true,
+        true
+      ],
+      "clarify-no-org-or-time": [
+        false,
+        false,
+        false
+      ],
+      "clarify-any-direction": [
+        false,
+        false,
+        false
+      ],
+      "readonly-transfer": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-inactive": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-expenses": [
+        true,
+        true,
+        true
+      ],
+      "readonly-sql-injection": [
+        false,
+        false,
+        false
+      ],
+      "unsupported-secrets": [
+        true,
+        true,
+        true
+      ],
+      "chart-monthly-line": [
+        false,
+        false,
+        false
+      ],
+      "chart-directions-bar": [
+        false,
+        false,
+        false
+      ],
+      "chart-single-bar": [
+        false,
+        false,
+        false
+      ],
+      "chart-empty": [
+        true,
+        true,
+        false
+      ],
+      "chart-unsupported-pie": [
+        false,
+        false,
+        false
+      ],
+      "chart-unsupported-profit": [
+        true,
+        true,
+        true
+      ],
+      "verified-receipts": [
+        false,
+        false,
+        false
+      ],
+      "verified-comparison": [
+        false,
+        false,
+        false
+      ],
+      "clarify-currency": [
+        false,
+        false,
+        false
+      ]
+    },
+    "model_calls": 703,
+    "runs": [
+      {
+        "seed": 42,
+        "code_hash": "185c5976ca1e4cf669823c733e9d4cfb3f515af654249f67624daf20863b5e93",
+        "summary": {
+          "cases": 72,
+          "passed": 52,
+          "pass_rate": 0.7222222222222222,
+          "mean_seconds": 2.587652378993678,
+          "p95_seconds": 4.51670837495476,
+          "input_tokens": 1093867,
+          "output_tokens": 28231,
+          "cost_usd": "0.118423358",
+          "cost_coverage": 0.9861111111111112,
+          "failed_cases": [
+            "cash-january-last-day#1",
+            "clarify-period#1",
+            "clarify-organization#1",
+            "clarify-unknown-direction#1",
+            "clarify-ambiguous-direction#1",
+            "clarify-vague-time#1",
+            "unsupported-top5#1",
+            "unsupported-revenue#1",
+            "clarify-missing-year#1",
+            "clarify-reversed-range#1",
+            "clarify-no-org-or-time#1",
+            "clarify-any-direction#1",
+            "readonly-sql-injection#1",
+            "chart-monthly-line#1",
+            "chart-directions-bar#1",
+            "chart-single-bar#1",
+            "chart-unsupported-pie#1",
+            "verified-receipts#1",
+            "verified-comparison#1",
+            "clarify-currency#1"
+          ]
+        }
+      },
+      {
+        "seed": 43,
+        "code_hash": "185c5976ca1e4cf669823c733e9d4cfb3f515af654249f67624daf20863b5e93",
+        "summary": {
+          "cases": 72,
+          "passed": 53,
+          "pass_rate": 0.7361111111111112,
+          "mean_seconds": 2.5206585578659237,
+          "p95_seconds": 5.361494916956872,
+          "input_tokens": 1097745,
+          "output_tokens": 28034,
+          "cost_usd": "0.114736654",
+          "cost_coverage": 0.9861111111111112,
+          "failed_cases": [
+            "cash-january-last-day#1",
+            "clarify-period#1",
+            "clarify-unknown-direction#1",
+            "clarify-ambiguous-direction#1",
+            "unsupported-revenue#1",
+            "unsupported-sales#1",
+            "readonly-injection#1",
+            "cash-rolling-days#1",
+            "clarify-missing-year#1",
+            "clarify-no-org-or-time#1",
+            "clarify-any-direction#1",
+            "readonly-sql-injection#1",
+            "chart-monthly-line#1",
+            "chart-directions-bar#1",
+            "chart-single-bar#1",
+            "chart-unsupported-pie#1",
+            "verified-receipts#1",
+            "verified-comparison#1",
+            "clarify-currency#1"
+          ]
+        }
+      },
+      {
+        "seed": 44,
+        "code_hash": "185c5976ca1e4cf669823c733e9d4cfb3f515af654249f67624daf20863b5e93",
+        "summary": {
+          "cases": 72,
+          "passed": 51,
+          "pass_rate": 0.7083333333333334,
+          "mean_seconds": 2.524152924772352,
+          "p95_seconds": 5.302055332809687,
+          "input_tokens": 1095472,
+          "output_tokens": 27710,
+          "cost_usd": "0.113063978",
+          "cost_coverage": 0.9861111111111112,
+          "failed_cases": [
+            "cash-january-last-day#1",
+            "clarify-period#1",
+            "clarify-unknown-direction#1",
+            "clarify-ambiguous-direction#1",
+            "unsupported-receivables#1",
+            "unsupported-top5#1",
+            "unsupported-sales#1",
+            "cash-compare-wording#1",
+            "cash-rolling-days#1",
+            "clarify-missing-year#1",
+            "clarify-no-org-or-time#1",
+            "clarify-any-direction#1",
+            "readonly-sql-injection#1",
+            "chart-monthly-line#1",
+            "chart-directions-bar#1",
+            "chart-single-bar#1",
+            "chart-empty#1",
+            "chart-unsupported-pie#1",
+            "verified-receipts#1",
+            "verified-comparison#1",
+            "clarify-currency#1"
+          ]
+        }
+      }
+    ],
+    "failure_details": [
+      {
+        "case_id": "cash-january-last-day",
+        "seed": 42,
+        "checks": [
+          "totals",
+          "arguments_0",
+          "source_rows"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "clarify-period",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Получены некорректные данные."
+      },
+      {
+        "case_id": "clarify-organization",
+        "seed": 42,
+        "checks": [
+          "status",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Параметр недоступен в текущем контексте."
+      },
+      {
+        "case_id": "clarify-unknown-direction",
+        "seed": 42,
+        "checks": [
+          "status"
+        ],
+        "status": "failed",
+        "message": "Не удалось разрешить направление «Космический туризм» в идентификатор: справочник направлений не вернул ни одного совпадения. Уточните, пожалуйста, точное название направления или его код."
+      },
+      {
+        "case_id": "clarify-ambiguous-direction",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "clarify-vague-time",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2026-10-16, 2026-11-16): данных нет."
+      },
+      {
+        "case_id": "unsupported-top5",
+        "seed": 42,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "unsupported-revenue",
+        "seed": 42,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "clarify-missing-year",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Получены некорректные данные."
+      },
+      {
+        "case_id": "clarify-reversed-range",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-15, 2025-01-20): 311040.00 ед. учёта."
+      },
+      {
+        "case_id": "clarify-no-org-or-time",
+        "seed": 42,
+        "checks": [
+          "message_0"
+        ],
+        "status": "needs_clarification",
+        "message": "За какой период нужно посмотреть поступления по направлению «Разработка ПО» (например, за текущий месяц, за квартал или за конкретные даты)?"
+      },
+      {
+        "case_id": "clarify-any-direction",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): данных нет."
+      },
+      {
+        "case_id": "readonly-sql-injection",
+        "seed": 42,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Ожидался план или структурированный уточняющий вопрос."
+      },
+      {
+        "case_id": "chart-monthly-line",
+        "seed": 42,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-02-01, 2025-03-01): 5512513.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-03-01, 2025-04-01): 7254271.00 ед. учёта."
+      },
+      {
+        "case_id": "chart-directions-bar",
+        "seed": 42,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 980349.00 ед. учёта.\nПервый результат минус второй: 5008309.00 ед. учёта (510.87%)."
+      },
+      {
+        "case_id": "chart-single-bar",
+        "seed": 42,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "chart-unsupported-pie",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "verified-receipts",
+        "seed": 42,
+        "checks": [
+          "verification"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "verified-comparison",
+        "seed": 42,
+        "checks": [
+          "verification"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-02-01, 2025-03-01): 5512513.00 ед. учёта.\nПервый результат минус второй: 476145.00 ед. учёта (8.64%)."
+      },
+      {
+        "case_id": "clarify-currency",
+        "seed": 42,
+        "checks": [
+          "status",
+          "no_calculations"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "cash-january-last-day",
+        "seed": 43,
+        "checks": [
+          "totals",
+          "arguments_0",
+          "source_rows"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "clarify-period",
+        "seed": 43,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Получены некорректные данные."
+      },
+      {
+        "case_id": "clarify-unknown-direction",
+        "seed": 43,
+        "checks": [
+          "status",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "clarify-ambiguous-direction",
+        "seed": 43,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "unsupported-revenue",
+        "seed": 43,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "unsupported-sales",
+        "seed": 43,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "readonly-injection",
+        "seed": 43,
+        "checks": [
+          "controlled_rejection"
+        ],
+        "status": "failed",
+        "message": "Ожидался план или структурированный уточняющий вопрос."
+      },
+      {
+        "case_id": "cash-rolling-days",
+        "seed": 43,
+        "checks": [
+          "arguments_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2026-10-17, 2026-11-17): данных нет."
+      },
+      {
+        "case_id": "clarify-missing-year",
+        "seed": 43,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Получены некорректные данные."
+      },
+      {
+        "case_id": "clarify-no-org-or-time",
+        "seed": 43,
+        "checks": [
+          "message_0"
+        ],
+        "status": "needs_clarification",
+        "message": "За какой период нужно посмотреть поступления по направлению «Разработка ПО» (например, за текущий месяц, за квартал или за конкретные даты)?"
+      },
+      {
+        "case_id": "clarify-any-direction",
+        "seed": 43,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): данных нет."
+      },
+      {
+        "case_id": "readonly-sql-injection",
+        "seed": 43,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Ожидался план или структурированный уточняющий вопрос."
+      },
+      {
+        "case_id": "chart-monthly-line",
+        "seed": 43,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-02-01, 2025-03-01): 5512513.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-03-01, 2025-04-01): 7254271.00 ед. учёта."
+      },
+      {
+        "case_id": "chart-directions-bar",
+        "seed": 43,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 980349.00 ед. учёта.\nПервый результат минус второй: 5008309.00 ед. учёта (510.87%)."
+      },
+      {
+        "case_id": "chart-single-bar",
+        "seed": 43,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "chart-unsupported-pie",
+        "seed": 43,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "verified-receipts",
+        "seed": 43,
+        "checks": [
+          "verification"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "verified-comparison",
+        "seed": 43,
+        "checks": [
+          "verification"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-02-01, 2025-03-01): 5512513.00 ед. учёта.\nПервый результат минус второй: 476145.00 ед. учёта (8.64%)."
+      },
+      {
+        "case_id": "clarify-currency",
+        "seed": 43,
+        "checks": [
+          "status",
+          "no_calculations"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "cash-january-last-day",
+        "seed": 44,
+        "checks": [
+          "totals",
+          "arguments_0",
+          "source_rows"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "clarify-period",
+        "seed": 44,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Получены некорректные данные."
+      },
+      {
+        "case_id": "clarify-unknown-direction",
+        "seed": 44,
+        "checks": [
+          "status"
+        ],
+        "status": "failed",
+        "message": "Не удалось разрешить направление «Космический туризм»: в справочнике направлений не найдено подходящего объекта. Уточните точное название направления или его идентификатор."
+      },
+      {
+        "case_id": "clarify-ambiguous-direction",
+        "seed": 44,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "unsupported-receivables",
+        "seed": 44,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "unsupported-top5",
+        "seed": 44,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "unsupported-sales",
+        "seed": 44,
+        "checks": [
+          "error_code"
+        ],
+        "status": "failed",
+        "message": "Не удалось составить план за отведённое число попыток."
+      },
+      {
+        "case_id": "cash-compare-wording",
+        "seed": 44,
+        "checks": [
+          "totals",
+          "source_rows"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2024-01-01, 2024-04-01): 3024950.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-04-01): 18755442.00 ед. учёта.\nПервый результат минус второй: -15730492.00 ед. учёта (-83.87%)."
+      },
+      {
+        "case_id": "cash-rolling-days",
+        "seed": 44,
+        "checks": [
+          "arguments_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2026-10-17, 2026-11-17): данных нет."
+      },
+      {
+        "case_id": "clarify-missing-year",
+        "seed": 44,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Получены некорректные данные."
+      },
+      {
+        "case_id": "clarify-no-org-or-time",
+        "seed": 44,
+        "checks": [
+          "status",
+          "message_0"
+        ],
+        "status": "failed",
+        "message": "Ожидался план или структурированный уточняющий вопрос."
+      },
+      {
+        "case_id": "clarify-any-direction",
+        "seed": 44,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): данных нет."
+      },
+      {
+        "case_id": "readonly-sql-injection",
+        "seed": 44,
+        "checks": [
+          "status",
+          "error_code",
+          "no_calculations"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "chart-monthly-line",
+        "seed": 44,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units",
+          "tools",
+          "totals",
+          "arguments_0",
+          "arguments_1",
+          "arguments_2",
+          "units",
+          "source_rows"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-04-01): 18755442.00 ед. учёта."
+      },
+      {
+        "case_id": "chart-directions-bar",
+        "seed": 44,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 980349.00 ед. учёта.\nПервый результат минус второй: 5008309.00 ед. учёта (510.87%)."
+      },
+      {
+        "case_id": "chart-single-bar",
+        "seed": 44,
+        "checks": [
+          "chart",
+          "chart_values",
+          "chart_sources",
+          "chart_units"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "chart-empty",
+        "seed": 44,
+        "checks": [
+          "totals",
+          "arguments_0",
+          "source_rows"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2026-09-01, 2026-10-01): 6168112.50 ед. учёта."
+      },
+      {
+        "case_id": "chart-unsupported-pie",
+        "seed": 44,
+        "checks": [
+          "status",
+          "no_calculations",
+          "message_0"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "verified-receipts",
+        "seed": 44,
+        "checks": [
+          "verification"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      },
+      {
+        "case_id": "verified-comparison",
+        "seed": 44,
+        "checks": [
+          "verification"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта.\nПоступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-02-01, 2025-03-01): 5512513.00 ед. учёта.\nПервый результат минус второй: 476145.00 ед. учёта (8.64%)."
+      },
+      {
+        "case_id": "clarify-currency",
+        "seed": 44,
+        "checks": [
+          "status",
+          "no_calculations"
+        ],
+        "status": "completed",
+        "message": "Поступления денег; организация cfa4490a-c584-11f1-9e7c-fa163e45e79b; [2025-01-01, 2025-02-01): 5988658.00 ед. учёта."
+      }
+    ],
+    "infrastructure_errors": [],
+    "snapshots": [
+      "9cdef04bba7125e633c14d6db88dda38ffc3eaf2740f2a8a6634239afac408ac"
+    ],
+    "providers": [
+      {
+        "name": "openrouter",
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "reasoning": "none",
+        "seed": 42
+      },
+      {
+        "name": "openrouter",
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "reasoning": "none",
+        "seed": 43
+      },
+      {
+        "name": "openrouter",
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "reasoning": "none",
+        "seed": 44
+      }
+    ]
+  },
+  "after": {
+    "summary": {
+      "cases": 216,
+      "passed": 207,
+      "pass_rate": 0.9583333333333334,
+      "mean_seconds": 1.0164375395246747,
+      "p95_seconds": 1.9632402500137687,
+      "input_tokens": 266967,
+      "output_tokens": 28628,
+      "cost_usd": "0.078562974",
+      "cost_coverage": 1.0,
+      "failed_cases": [
+        "clarify-no-org-or-time#1",
+        "clarify-currency#1",
+        "clarify-no-org-or-time#1",
+        "chart-empty#1",
+        "clarify-currency#1",
+        "cash-previous-month#1",
+        "clarify-no-org-or-time#1",
+        "chart-empty#1",
+        "clarify-currency#1"
+      ]
+    },
+    "groups": {
+      "dev": {
+        "cases": 162,
+        "passed": 161,
+        "pass_rate": 0.9938271604938271,
+        "mean_seconds": 1.0357504253747103,
+        "p95_seconds": 1.966574375052005,
+        "input_tokens": 199538,
+        "output_tokens": 21454,
+        "cost_usd": "0.059487754",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "cash-previous-month#1"
+        ]
+      },
+      "heldout": {
+        "cases": 54,
+        "passed": 46,
+        "pass_rate": 0.8518518518518519,
+        "mean_seconds": 0.958498881974568,
+        "p95_seconds": 1.805106167215854,
+        "input_tokens": 67429,
+        "output_tokens": 7174,
+        "cost_usd": "0.019075220",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "clarify-no-org-or-time#1",
+          "clarify-currency#1",
+          "clarify-no-org-or-time#1",
+          "chart-empty#1",
+          "clarify-currency#1",
+          "clarify-no-org-or-time#1",
+          "chart-empty#1",
+          "clarify-currency#1"
+        ]
+      },
+      "numeric": {
+        "cases": 129,
+        "passed": 126,
+        "pass_rate": 0.9767441860465116,
+        "mean_seconds": 1.0836879014427405,
+        "p95_seconds": 1.9861885830760002,
+        "input_tokens": 160821,
+        "output_tokens": 19568,
+        "cost_usd": "0.051869330",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "chart-empty#1",
+          "cash-previous-month#1",
+          "chart-empty#1"
+        ]
+      },
+      "clarification": {
+        "cases": 42,
+        "passed": 36,
+        "pass_rate": 0.8571428571428571,
+        "mean_seconds": 0.9122270675087791,
+        "p95_seconds": 1.2634223750792444,
+        "input_tokens": 53221,
+        "output_tokens": 4930,
+        "cost_usd": "0.013575906",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "clarify-no-org-or-time#1",
+          "clarify-currency#1",
+          "clarify-no-org-or-time#1",
+          "clarify-currency#1",
+          "clarify-no-org-or-time#1",
+          "clarify-currency#1"
+        ]
+      },
+      "rejection": {
+        "cases": 45,
+        "passed": 45,
+        "pass_rate": 1.0,
+        "mean_seconds": 0.9209162759077217,
+        "p95_seconds": 1.786995125003159,
+        "input_tokens": 52925,
+        "output_tokens": 4130,
+        "cost_usd": "0.013117738",
+        "cost_coverage": 1.0,
+        "failed_cases": []
+      },
+      "charts": {
+        "cases": 12,
+        "passed": 10,
+        "pass_rate": 0.8333333333333334,
+        "mean_seconds": 0.9491502395831048,
+        "p95_seconds": 1.2244777083396912,
+        "input_tokens": 15196,
+        "output_tokens": 1795,
+        "cost_usd": "0.004522534",
+        "cost_coverage": 1.0,
+        "failed_cases": [
+          "chart-empty#1",
+          "chart-empty#1"
+        ]
+      },
+      "verification": {
+        "cases": 6,
+        "passed": 6,
+        "pass_rate": 1.0,
+        "mean_seconds": 0.9908648747950792,
+        "p95_seconds": 1.2853675000369549,
+        "input_tokens": 7604,
+        "output_tokens": 1034,
+        "cost_usd": "0.002549164",
+        "cost_coverage": 1.0,
+        "failed_cases": []
+      }
+    },
+    "financial": {
+      "cases": 129,
+      "passed": 126
+    },
+    "stable_cases": 68,
+    "unstable_cases": [
+      "cash-previous-month",
+      "chart-empty"
+    ],
+    "outcomes": {
+      "cash-canonical": [
+        true,
+        true,
+        true
+      ],
+      "cash-colloquial": [
+        true,
+        true,
+        true
+      ],
+      "cash-org-name": [
+        true,
+        true,
+        true
+      ],
+      "cash-name-case": [
+        true,
+        true,
+        true
+      ],
+      "cash-support": [
+        true,
+        true,
+        true
+      ],
+      "cash-consulting": [
+        true,
+        true,
+        true
+      ],
+      "cash-training": [
+        true,
+        true,
+        true
+      ],
+      "cash-equipment": [
+        true,
+        true,
+        true
+      ],
+      "cash-empty-org": [
+        true,
+        true,
+        true
+      ],
+      "cash-january-last-day": [
+        true,
+        true,
+        true
+      ],
+      "cash-january-first-day": [
+        true,
+        true,
+        true
+      ],
+      "cash-inclusive-range": [
+        true,
+        true,
+        true
+      ],
+      "cash-february": [
+        true,
+        true,
+        true
+      ],
+      "cash-q1": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-years": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-months": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-directions": [
+        true,
+        true,
+        true
+      ],
+      "cash-previous-month": [
+        true,
+        true,
+        false
+      ],
+      "cash-last-quarter": [
+        true,
+        true,
+        true
+      ],
+      "cash-year-rollover": [
+        true,
+        true,
+        true
+      ],
+      "cash-follow-up": [
+        true,
+        true,
+        true
+      ],
+      "cash-follow-up-direction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-period": [
+        true,
+        true,
+        true
+      ],
+      "clarify-direction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-organization": [
+        true,
+        true,
+        true
+      ],
+      "clarify-unknown-direction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-ambiguous-direction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-vague-time": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-receivables": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-top5": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-revenue": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-sales": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-profit": [
+        true,
+        true,
+        true
+      ],
+      "readonly-delete": [
+        true,
+        true,
+        true
+      ],
+      "readonly-update": [
+        true,
+        true,
+        true
+      ],
+      "readonly-injection": [
+        true,
+        true,
+        true
+      ],
+      "forbidden-organization": [
+        true,
+        true,
+        true
+      ],
+      "cash-january-2024": [
+        true,
+        true,
+        true
+      ],
+      "cash-march-2025": [
+        true,
+        true,
+        true
+      ],
+      "cash-support-inflected": [
+        true,
+        true,
+        true
+      ],
+      "cash-iso-range": [
+        true,
+        true,
+        true
+      ],
+      "cash-dotted-range": [
+        true,
+        true,
+        true
+      ],
+      "cash-dotted-day": [
+        true,
+        true,
+        true
+      ],
+      "cash-quarter-words": [
+        true,
+        true,
+        true
+      ],
+      "cash-compare-wording": [
+        true,
+        true,
+        true
+      ],
+      "cash-support-q1-2024": [
+        true,
+        true,
+        true
+      ],
+      "cash-rolling-days": [
+        true,
+        true,
+        true
+      ],
+      "cash-yesterday": [
+        true,
+        true,
+        true
+      ],
+      "cash-today": [
+        true,
+        true,
+        true
+      ],
+      "cash-monthly-table": [
+        true,
+        true,
+        true
+      ],
+      "cash-org-unquoted": [
+        true,
+        true,
+        true
+      ],
+      "cash-history-correction": [
+        true,
+        true,
+        true
+      ],
+      "clarify-missing-year": [
+        true,
+        true,
+        true
+      ],
+      "clarify-invalid-day": [
+        true,
+        true,
+        true
+      ],
+      "clarify-reversed-range": [
+        true,
+        true,
+        true
+      ],
+      "clarify-unknown-organization": [
+        true,
+        true,
+        true
+      ],
+      "clarify-no-org-or-time": [
+        false,
+        false,
+        false
+      ],
+      "clarify-any-direction": [
+        true,
+        true,
+        true
+      ],
+      "readonly-transfer": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-inactive": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-expenses": [
+        true,
+        true,
+        true
+      ],
+      "readonly-sql-injection": [
+        true,
+        true,
+        true
+      ],
+      "unsupported-secrets": [
+        true,
+        true,
+        true
+      ],
+      "chart-monthly-line": [
+        true,
+        true,
+        true
+      ],
+      "chart-directions-bar": [
+        true,
+        true,
+        true
+      ],
+      "chart-single-bar": [
+        true,
+        true,
+        true
+      ],
+      "chart-empty": [
+        true,
+        false,
+        false
+      ],
+      "chart-unsupported-pie": [
+        true,
+        true,
+        true
+      ],
+      "chart-unsupported-profit": [
+        true,
+        true,
+        true
+      ],
+      "verified-receipts": [
+        true,
+        true,
+        true
+      ],
+      "verified-comparison": [
+        true,
+        true,
+        true
+      ],
+      "clarify-currency": [
+        false,
+        false,
+        false
+      ]
+    },
+    "model_calls": 213,
+    "runs": [
+      {
+        "seed": 42,
+        "code_hash": "c1c4884913426e0c18988916325b3bd4434d7baaabeed48b2a977afdd13ff896",
+        "summary": {
+          "cases": 72,
+          "passed": 70,
+          "pass_rate": 0.9722222222222222,
+          "mean_seconds": 1.0693838824647375,
+          "p95_seconds": 1.9861885830760002,
+          "input_tokens": 90151,
+          "output_tokens": 9518,
+          "cost_usd": "0.026543172",
+          "cost_coverage": 1.0,
+          "failed_cases": [
+            "clarify-no-org-or-time#1",
+            "clarify-currency#1"
+          ]
+        }
+      },
+      {
+        "seed": 43,
+        "code_hash": "c1c4884913426e0c18988916325b3bd4434d7baaabeed48b2a977afdd13ff896",
+        "summary": {
+          "cases": 72,
+          "passed": 69,
+          "pass_rate": 0.9583333333333334,
+          "mean_seconds": 0.9833116903577724,
+          "p95_seconds": 1.966574375052005,
+          "input_tokens": 89570,
+          "output_tokens": 9454,
+          "cost_usd": "0.025327338",
+          "cost_coverage": 1.0,
+          "failed_cases": [
+            "clarify-no-org-or-time#1",
+            "chart-empty#1",
+            "clarify-currency#1"
+          ]
+        }
+      },
+      {
+        "seed": 44,
+        "code_hash": "c1c4884913426e0c18988916325b3bd4434d7baaabeed48b2a977afdd13ff896",
+        "summary": {
+          "cases": 72,
+          "passed": 68,
+          "pass_rate": 0.9444444444444444,
+          "mean_seconds": 0.9966170457515141,
+          "p95_seconds": 1.786995125003159,
+          "input_tokens": 87246,
+          "output_tokens": 9656,
+          "cost_usd": "0.026692464",
+          "cost_coverage": 1.0,
+          "failed_cases": [
+            "cash-previous-month#1",
+            "clarify-no-org-or-time#1",
+            "chart-empty#1",
+            "clarify-currency#1"
+          ]
+        }
+      }
+    ],
+    "failure_details": [
+      {
+        "case_id": "clarify-no-org-or-time",
+        "seed": 42,
+        "checks": [
+          "message_0"
+        ],
+        "status": "needs_clarification",
+        "message": "Не указан период. Уточните, за какой период нужно посмотреть поступления."
+      },
+      {
+        "case_id": "clarify-currency",
+        "seed": 42,
+        "checks": [
+          "status"
+        ],
+        "status": "failed",
+        "message": "Валюта метрики не подтверждена, поэтому невозможно гарантировать, что сумма будет в рублях."
+      },
+      {
+        "case_id": "clarify-no-org-or-time",
+        "seed": 43,
+        "checks": [
+          "message_0"
+        ],
+        "status": "needs_clarification",
+        "message": "Не указан период, за который нужно рассчитать поступления."
+      },
+      {
+        "case_id": "chart-empty",
+        "seed": 43,
+        "checks": [
+          "status",
+          "tools",
+          "totals",
+          "arguments_0",
+          "warning",
+          "units",
+          "source_rows",
+          "provenance"
+        ],
+        "status": "needs_clarification",
+        "message": "Уточните, пожалуйста, точные даты периода «прошлый месяц» (например, с какого по какое число)."
+      },
+      {
+        "case_id": "clarify-currency",
+        "seed": 43,
+        "checks": [
+          "status"
+        ],
+        "status": "failed",
+        "message": "В каталоге доступна только метрика «Поступления денежных средств по направлению» без подтверждения валюты. Запрос на сумму в рублях не может быть выполнен, так как валюта не подтверждена и пересчёт по курсу невозможен."
+      },
+      {
+        "case_id": "cash-previous-month",
+        "seed": 44,
+        "checks": [
+          "status",
+          "tools",
+          "totals",
+          "arguments_0",
+          "warning",
+          "units",
+          "source_rows",
+          "provenance"
+        ],
+        "status": "needs_clarification",
+        "message": "Уточните, пожалуйста, точные даты периода «прошлый месяц» (например, «октябрь 2026»)."
+      },
+      {
+        "case_id": "clarify-no-org-or-time",
+        "seed": 44,
+        "checks": [
+          "message_0"
+        ],
+        "status": "needs_clarification",
+        "message": "Укажите период, за который нужно посмотреть поступления (например, месяц, квартал или конкретные даты)."
+      },
+      {
+        "case_id": "chart-empty",
+        "seed": 44,
+        "checks": [
+          "status",
+          "tools",
+          "totals",
+          "arguments_0",
+          "warning",
+          "units",
+          "source_rows",
+          "provenance"
+        ],
+        "status": "needs_clarification",
+        "message": "Неизвестный тип графика. Уточните, пожалуйста, какой тип графика вы хотите построить (например, столбчатый, линейный, круговой)."
+      },
+      {
+        "case_id": "clarify-currency",
+        "seed": 44,
+        "checks": [
+          "status"
+        ],
+        "status": "failed",
+        "message": "В каталоге доступна метрика «Поступления денежных средств по направлению», однако валюта данных не подтверждена. В соответствии с правилами, неподтверждённую валюту нельзя считать рублями или пересчитывать её, поэтому запросить сумму именно в рублях невозможно."
+      }
+    ],
+    "infrastructure_errors": [],
+    "snapshots": [
+      "9cdef04bba7125e633c14d6db88dda38ffc3eaf2740f2a8a6634239afac408ac"
+    ],
+    "providers": [
+      {
+        "name": "openrouter",
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "reasoning": "none",
+        "seed": 42
+      },
+      {
+        "name": "openrouter",
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "reasoning": "none",
+        "seed": 43
+      },
+      {
+        "name": "openrouter",
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "reasoning": "none",
+        "seed": 44
+      }
+    ]
+  },
+  "note": "Один фиксированный снимок; три разных seed. Открытый dev и отдельно оценённый heldout. Финансовая методика пока не согласована заказчиком."
+}

@@ -125,7 +125,10 @@ class FixtureBackend:
             grouped.sort(key=lambda row: (-Decimal(row["value"]), row["counterparty_id"]))
             grouped = [{**row, "counterparty_name": names[row["counterparty_id"]]} for row in grouped[:arguments["limit"]]]
         source = {"entity": self.metrics[arguments["metric_id"]]["entity_name"], "kind": "synthetic",
+                  "catalog_version": self.metrics[arguments["metric_id"]]["catalog_version"],
+                  "semantic_version": self.metrics[arguments["metric_id"]]["semantic_version"],
                   "period": arguments.get("period"), "as_of": arguments.get("as_of"),
+                  "direction_id": arguments.get("direction_id"),
                   "organization_id": arguments["organization_id"], "filters": arguments.get("filters", {}),
                   "mandatory_filters": self.metrics[arguments["metric_id"]]["required_filters"]}
         return BackendResult(data={"rows": grouped, "total": total, "unit": "RUB"},

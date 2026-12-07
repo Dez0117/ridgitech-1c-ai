@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { BarChart3, CalendarDays, CircleAlert, ListOrdered, Send, Wallet } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { ResultCharts } from './ResultCharts';
 import remarkGfm from 'remark-gfm';
 import { api, ApiError, isActive } from './api';
 import type { Message, Run } from './api';
@@ -189,6 +190,7 @@ export function ChatPanel({ id, initialDraft, openChat, refreshHistory, handleEr
                     : <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml
                         components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
                           img: ({ alt }) => alt || null }}>{message.content}</ReactMarkdown>}
+                  {!sentByUser && <ResultCharts charts={message.result?.charts} />}
                 </div>
                 {failure && <p className="message-failure">
                   <CircleAlert size={15} /> {failure.error?.message ?? 'Запрос завершился ошибкой.'}

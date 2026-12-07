@@ -48,6 +48,7 @@ def parser():
         command.add_argument("--max-turns", type=int, default=8)
         command.add_argument("--max-parallel", type=int, default=2)
         command.add_argument("--seed", type=int, default=42)
+        command.add_argument("--planner", choices=["structured", "tools"], default="structured")
         command.add_argument("--timeout", type=float, default=60)
     return result
 
@@ -57,7 +58,7 @@ async def execute(args):
         return compare_runs(args.before, args.after)
     if not 0 < args.timeout <= 60 or not 0 <= args.temperature <= 2 or not 128 <= args.max_tokens <= 32768:
         raise ValueError("Проверьте timeout (0..60], temperature [0..2] и max-tokens [128..32768].")
-    settings = AgentSettings(max_model_turns=args.max_turns, max_parallel_steps=args.max_parallel)
+    settings = AgentSettings(max_model_turns=args.max_turns, max_parallel_steps=args.max_parallel, planner_mode=args.planner)
     prompt = args.prompt.read_text(encoding="utf-8") if args.prompt else None
     cases = None
     if args.command == "eval":

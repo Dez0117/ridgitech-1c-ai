@@ -40,7 +40,7 @@ class AgentService:
                 if organization_id not in context.allowed_organization_ids:
                     raise BackendError("ACCESS_DENIED", "Укажите доступную организацию из каталога 1С.")
                 model = create_qwen_model()
-                agent = AnalyticsAgent(model, analytics_backend, settings=AgentSettings())
+                agent = AnalyticsAgent(model, analytics_backend, settings=AgentSettings(planner_mode=settings.agent_planner_mode))
                 return await agent.arun(
                     question, context,
                     current_date=datetime.now(ZoneInfo("Europe/Moscow")).date(),
