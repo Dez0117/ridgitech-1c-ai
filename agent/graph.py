@@ -17,13 +17,16 @@ from langgraph.prebuilt import ToolNode
 from langsmith import tracing_context
 from pydantic import ValidationError
 
-from tools import ToolContext, create_tools
+from tools import BackendError, ToolContext, create_tools
 from tools._models import QueryPlan
 from tools._runtime import canonical
 from .models import AgentResult, AgentSettings, TerminalMessage
+from .planning import Intent, assemble
+from .presentation import answer, charts, verify_results
 
 
 DEFAULT_PROMPT = Path(__file__).parent / "prompts" / "system.md"
+INTENT_PROMPT = Path(__file__).parent / "prompts" / "intent.md"
 PLANNING = {"search_metrics", "get_metric_definition", "get_entity_schema", "resolve_dimension", "submit_query_plan"}
 
 
@@ -37,6 +40,18 @@ class State(MessagesState):
     cost_usd: str | None
     cost_reports: int
     error: dict | None
+    catalog: dict
+    labels: dict
+    chart_kind: str | None
+    terminal: dict | None
+    repairs: int
+    repair: bool
+    verification: dict
+    chart_data: list[dict]
+    final_message: str
+    comparisons: list[dict]
+    final_warnings: list[str]
+    final_sources: list[dict]
 
 
 def text_content(message):
@@ -125,7 +140,8 @@ class AnalyticsAgent:
     def __init__(self, model: BaseChatModel, backend, *, settings=None, prompt=None):
         self.model, self.backend = model, backend
         self.settings = settings or AgentSettings()
-        self.prompt = prompt if prompt is not None else DEFAULT_PROMPT.read_text(encoding="utf-8")
+        default = INTENT_PROMPT if self.settings.planner_mode == "structured" else DEFAULT_PROMPT
+        self.prompt = prompt if prompt is not None else default.read_text(encoding="utf-8")
 
     async def arun(self, question: str, context: ToolContext, *, current_date: date,
                    timezone="Europe/Moscow", selected_organization_id=None, history="",
@@ -142,7 +158,7 @@ class AnalyticsAgent:
         def result_failure(code, message):
             return AgentResult(status="failed", request_id=context.request_id, message=message,
                 error=error(code, message), prompt_hash=prompt_hash, tools_hash=tools_hash,
-                elapsed_seconds=time.monotonic() - started)
+                elapsed_seconds=time.monotonic() - started, cost_usd="0")
 
         if not isinstance(question, str) or not question.strip() or len(question) > 10000:
             return result_failure("INVALID_QUESTION", "Нужен непустой вопрос длиной до 10000 символов.")
@@ -151,7 +167,60 @@ class AnalyticsAgent:
         if selected_organization_id is not None and selected_organization_id not in context.allowed_organization_ids:
             return result_failure("ACCESS_DENIED", "Выбранная организация недоступна.")
         ZoneInfo(timezone)
-        model = self.model.bind_tools(planning_tools)
+        structured = self.settings.planner_mode == "structured"
+        model = (self.model.bind(response_format={"type": "json_schema", "json_schema": {
+            "name": "analytics_intent", "strict": True, "schema": Intent.model_json_schema()}})
+            if structured else self.model.bind_tools(planning_tools))
+        by_name = {tool.name: tool for tool in tools}
+
+        async def invoke_tool(name, arguments, trace):
+            payload = await by_name[name].ainvoke(arguments)
+            trace.append({"event": "tool", "name": name, "call_id": "deterministic-" + str(len(trace)), "result": payload})
+            if payload.get("ok") is not True:
+                failure = payload.get("error") or error("TOOL_ERROR", "Ошибка инструмента.")
+                raise BackendError(failure["code"], failure["message"])
+            return payload
+
+        async def prepare_catalog(state):
+            emit("loading_catalog")
+            trace, catalog = list(state["trace"]), {}
+            try:
+                for metric_id in sorted(context.allowed_metric_ids):
+                    result = await invoke_tool("get_metric_definition", {"metric_id": metric_id}, trace)
+                    definition = result["data"]
+                    if definition.get("approval") == "approved" or (definition.get("approval") == "demo" and context.allow_demo_metrics):
+                        catalog[metric_id] = definition
+                if not catalog:
+                    raise BackendError("UNAPPROVED_METRIC", "Нет доступных метрик с согласованной или явно разрешённой демонстрационной методикой.")
+            except BackendError as exc:
+                return {"trace": trace, "error": error(exc.code, exc.message)}
+            system = self.prompt + "\nДоверенный контекст:\n" + canonical(trusted)
+            system += "\nПолный каталог доступных метрик и операций:\n" + canonical(list(catalog.values()))
+            return {"catalog": catalog, "trace": trace, "messages": [SystemMessage(id="system", content=system)]}
+
+        async def plan_intent(state):
+            emit("validating_intent")
+            trace = list(state["trace"])
+            try:
+                intent = Intent.model_validate_json(text_content(state["messages"][-1]))
+            except ValidationError:
+                if state["repairs"] < 1:
+                    return {"repair": True, "repairs": state["repairs"] + 1, "messages": [HumanMessage(
+                        content="Ответ не соответствует JSON Schema. Верни только полный JSON по схеме, без вызовов tools и Markdown.")]}
+                return {"error": error("MODEL_PROTOCOL", "Модель не смогла вернуть корректное намерение по схеме.")}
+            trace.append({"event": "intent", "data": intent.model_dump(mode="json")})
+            try:
+                definition = state["catalog"].get(intent.metric_id)
+                if intent.status == "query" and definition and definition.get("entity_name"):
+                    await invoke_tool("get_entity_schema", {"entity_name": definition["entity_name"]}, trace)
+                async def invoke(name, arguments):
+                    return await invoke_tool(name, arguments, trace)
+                decision = await assemble(intent, catalog=state["catalog"], invoke=invoke,
+                    question=question, history=history, today=current_date, timezone=timezone,
+                    selected_organization_id=selected_organization_id)
+                return {**decision, "trace": trace, "repair": False}
+            except BackendError as exc:
+                return {"trace": trace, "error": error(exc.code, exc.message)}
 
         def remaining():
             value = deadline - time.monotonic()
@@ -246,29 +315,60 @@ class AnalyticsAgent:
                     records[step_id] = {"step_id": step_id, "tool": step["tool"], "arguments": step["arguments"], **payload}
             return {"results": records, "trace": trace, "error": failure}
 
+        async def verify_and_present(state):
+            emit("verifying")
+            records = [state["results"][step["step_id"]] for step in state["plan"]["steps"]]
+            try:
+                verification = verify_results(state["plan"], records, state["catalog"])
+                _, comparisons = render_results(state["plan"], records)
+                sources = {canonical(source): source for record in records for source in record.get("sources", [])}
+                warnings = list(dict.fromkeys(w for record in records for w in record.get("warnings", [])))
+                chart_data, chart_warnings = charts(state["chart_kind"], records, state["labels"])
+                warnings += chart_warnings
+                message = answer(state["plan"], records, comparisons, state["labels"], warnings)
+            except (ValueError, InvalidOperation, KeyError, TypeError):
+                return {"error": error("INVALID_RESULT", "Результат не прошёл проверку сумм, единиц или источников.")}
+            return {"verification": verification, "chart_data": chart_data, "final_message": message,
+                    "comparisons": comparisons, "final_warnings": warnings, "final_sources": list(sources.values()),
+                    "trace": state["trace"] + [{"event": "verification", **verification}]}
+
         builder = StateGraph(State)
+        builder.add_node("prepare_catalog", prepare_catalog)
+        builder.add_node("plan_intent", plan_intent)
         builder.add_node("planner", call_model)
         builder.add_node("planning_tools", ToolNode(planning_tools))
         builder.add_node("inspect_plan", inspect_plan)
         builder.add_node("prepare_execution", prepare_execution)
         builder.add_node("calculation_tools", ToolNode(calculation_tools))
         builder.add_node("inspect_execution", inspect_execution)
-        builder.add_edge(START, "planner")
-        builder.add_conditional_edges("planner", lambda s: END if s["error"] or not s["messages"][-1].tool_calls else "planning_tools")
+        builder.add_node("verify_and_present", verify_and_present)
+        builder.add_edge("verify_and_present", END)
+        if structured:
+            builder.add_edge(START, "prepare_catalog")
+            builder.add_conditional_edges("prepare_catalog", lambda s: END if s["error"] else "planner")
+            builder.add_conditional_edges("planner", lambda s: END if s["error"] else "plan_intent")
+            builder.add_conditional_edges("plan_intent", lambda s: END if s["error"] or s["terminal"] else
+                                          "planner" if s["repair"] else "prepare_execution")
+        else:
+            builder.add_edge(START, "planner")
+            builder.add_conditional_edges("planner", lambda s: END if s["error"] or not s["messages"][-1].tool_calls else "planning_tools")
         builder.add_edge("planning_tools", "inspect_plan")
         builder.add_conditional_edges("inspect_plan", lambda s: END if s["error"] else "prepare_execution" if s["plan"] else "planner")
         builder.add_conditional_edges("prepare_execution", lambda s: END if s["error"] else "calculation_tools")
         builder.add_edge("calculation_tools", "inspect_execution")
-        builder.add_conditional_edges("inspect_execution", lambda s: END if s["error"] or len(s["results"]) == len(s["plan"]["steps"]) else "prepare_execution")
+        builder.add_conditional_edges("inspect_execution", lambda s: END if s["error"] else
+            ("verify_and_present" if structured else END) if len(s["results"]) == len(s["plan"]["steps"]) else "prepare_execution")
         graph = builder.compile()
 
         trusted = {"base_id": context.base_id, "current_date": current_date.isoformat(), "timezone": timezone,
                    "selected_organization_id": selected_organization_id}
         system = self.prompt + "\nКонтекст backend:\n" + canonical(trusted)
         system += "\nРасчётные операции для шагов плана:\n" + canonical([schema for schema in schemas if schema["function"]["name"] not in PLANNING])
-        initial = {"messages": [SystemMessage(content=system), HumanMessage(content=canonical({"question": question, "history": history}))],
+        initial = {"messages": [SystemMessage(id="system", content=system), HumanMessage(content=canonical({"question": question, "history": history}))],
                    "plan": None, "results": {}, "batch": [], "trace": [], "model_calls": 0, "usage": {},
-                   "cost_usd": None, "cost_reports": 0, "error": None}
+                   "cost_usd": "0", "cost_reports": 0, "error": None, "catalog": {}, "labels": {},
+                   "chart_kind": None, "terminal": None, "repairs": 0, "repair": False, "verification": {},
+                   "chart_data": [], "final_message": "", "comparisons": [], "final_warnings": [], "final_sources": []}
         with tracing_context(enabled=False):
             state = initial
             try:
@@ -288,6 +388,10 @@ class AnalyticsAgent:
         if state["error"]:
             return AgentResult(status="failed", message=state["error"]["message"], error=state["error"], **common)
         if state["plan"]:
+            if structured:
+                return AgentResult(status="completed", message=state["final_message"], results=records,
+                    comparisons=state["comparisons"], sources=state["final_sources"], warnings=state["final_warnings"],
+                    verification=state["verification"], charts=state["chart_data"], **common)
             try:
                 message, comparisons = render_results(state["plan"], records)
             except (ValueError, InvalidOperation, KeyError, TypeError):
@@ -298,7 +402,8 @@ class AnalyticsAgent:
             return AgentResult(status="completed", message=message, results=records, comparisons=comparisons,
                                sources=list(sources.values()), warnings=warnings, **common)
         try:
-            terminal = TerminalMessage.model_validate_json(text_content(state["messages"][-1]))
+            terminal = (TerminalMessage.model_validate(state["terminal"]) if state["terminal"] else
+                        TerminalMessage.model_validate_json(text_content(state["messages"][-1])))
         except ValidationError:
             problem = error("MODEL_PROTOCOL", "Ожидался план или структурированный уточняющий вопрос.")
             return AgentResult(status="failed", message=problem["message"], error=problem, **common)

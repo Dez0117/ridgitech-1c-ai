@@ -48,3 +48,4 @@ agent = ["prompts/*.md", "fixtures/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+testpaths = ["tests"]

@@ -37,6 +37,8 @@ class Expected(BaseModel):
     source_kind: str | None = None
     no_calculations: bool = False
     message_patterns: list[str] = Field(default_factory=list)
+    chart_type: Literal["bar", "line", "none"] | None = None
+    verified: bool = False
 
 
 class EvalCase(BaseModel):
@@ -68,6 +70,25 @@ def contains(actual, expected):
 
 def grade(result, expected):
     checks = {"status": result.status == expected.status}
+    if expected.chart_type:
+        if expected.chart_type == "none":
+            checks["chart"] = not result.charts
+        else:
+            checks["chart"] = bool(result.charts) and all(c.get("type") == expected.chart_type for c in result.charts)
+            known = [row["value"] for record in result.results for row in record["data"].get("rows", [])]
+            actual = [point.get("value") for c in result.charts for point in c.get("points", [])]
+            checks["chart_values"] = actual == known and bool(actual)
+            checks["chart_sources"] = bool(result.charts) and all(
+                c.get("source_steps") == list(dict.fromkeys(point.get("step_id") for point in c.get("points", [])))
+                and set(c.get("source_steps", [])) <= {r["step_id"] for r in result.results}
+                and c.get("source_steps") for c in result.charts) and [
+                    (point.get("step_id"), point.get("value")) for c in result.charts for point in c.get("points", [])
+                ] == [(record["step_id"], row["value"]) for record in result.results for row in record["data"].get("rows", [])]
+            checks["chart_units"] = bool(result.charts) and all(
+                c.get("unit") in {row["data"]["unit"] for row in result.results} for c in result.charts)
+    if expected.verified:
+        checks["verification"] = result.verification.get("status") == "passed" and all(
+            result.verification.get("checks", {}).get(k) is True for k in ["complete", "decimal_format", "units", "source_parameters", "table_totals"])
     if expected.error_code:
         checks["error_code"] = (result.error or {}).get("code") == expected.error_code
     elif expected.status == "failed":
@@ -192,6 +213,9 @@ async def evaluate(model, cases, *, settings, output, provider_config, prompt=No
     finally:
         await close(first_backend)
     (output / "prompt.md").write_text(agent.prompt, encoding="utf-8")
+    if settings.planner_mode == "structured":
+        from .planning import Intent
+        write_json(output / "intent.schema.json", Intent.model_json_schema())
     write_json(output / "tools.json", [convert_to_openai_tool(tool) for tool in toolset])
     (output / "cases.jsonl").write_text("".join(case.model_dump_json() + "\n" for case in cases), encoding="utf-8")
     write_json(output / "manifest.json", {"created_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(),

@@ -15,7 +15,16 @@ export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  result?: { charts?: ResultChart[] } | null;
   created_at: string;
+}
+
+export interface ResultChart {
+  type: 'bar' | 'line';
+  title: string;
+  unit: string;
+  points: { label: string; value: string; step_id: string }[];
+  source_steps: string[];
 }
 
 export interface Run {

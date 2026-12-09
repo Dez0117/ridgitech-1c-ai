@@ -21,6 +21,11 @@ from agent.fixture_backend import FixtureBackend
 from agent.providers import create_qwen_model
 
 
+def legacy_agent(model, backend, *, settings=None, **kwargs):
+    settings = (settings or AgentSettings()).model_copy(update={"planner_mode": "tools"})
+    return AnalyticsAgent(model, backend, settings=settings, **kwargs)
+
+
 TODAY = date(2026, 11, 11)
 PERIOD = {"start": "2025-01-01", "end_exclusive": "2025-02-01"}
 
@@ -77,7 +82,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
 
     async def run_agent(self, replies, *, context=None, settings=None, **kwargs):
         self.model = ScriptedModel(responses=replies)
-        return await AnalyticsAgent(self.model, self.backend, settings=settings).arun(
+        return await legacy_agent(self.model, self.backend, settings=settings).arun(
             "Контрольный вопрос", context or self.backend.context("test-request"), current_date=TODAY,
             selected_organization_id="demo-org", **kwargs)
 
@@ -187,7 +192,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         result = await self.run_agent([response], context=self.backend.context("budget", max_calls=1))
         self.assertEqual(result.error["code"], "TOOL_BUDGET")
         model = ScriptedModel(responses=[submit()])
-        result = await AnalyticsAgent(model, self.backend).arun("Вопрос", self.backend.context("scope"),
+        result = await legacy_agent(model, self.backend).arun("Вопрос", self.backend.context("scope"),
             current_date=TODAY, selected_organization_id="other-org")
         self.assertEqual(result.error["code"], "ACCESS_DENIED")
         self.assertEqual(model._cursor, 0)
@@ -202,12 +207,12 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_model_timeout_and_safe_error(self):
         model = ScriptedModel(responses=[submit()], delay=0.03)
-        result = await AnalyticsAgent(model, self.backend).arun("Вопрос", self.backend.context("timeout", timeout_seconds=0.01), current_date=TODAY)
+        result = await legacy_agent(model, self.backend).arun("Вопрос", self.backend.context("timeout", timeout_seconds=0.01), current_date=TODAY)
         self.assertEqual(result.error["code"], "TIMEOUT")
         class Unavailable(ScriptedModel):
             async def _agenerate(self, *args, **kwargs):
                 raise RuntimeError("private key and endpoint")
-        result = await AnalyticsAgent(Unavailable(responses=[submit()]), self.backend).arun("Вопрос", self.backend.context("error"), current_date=TODAY)
+        result = await legacy_agent(Unavailable(responses=[submit()]), self.backend).arun("Вопрос", self.backend.context("error"), current_date=TODAY)
         self.assertEqual(result.error["code"], "MODEL_API_ERROR")
         self.assertNotIn("private key", result.model_dump_json())
         self.assertEqual(result.model_calls, 1)
@@ -221,7 +226,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(os.environ, {"OPENROUTER_API_KEY": "unit-test-key"}):
             model = create_qwen_model()
         model.client = SimpleNamespace(chat=SimpleNamespace(send_async=send))
-        result = await AnalyticsAgent(model, self.backend).arun("Продажи", self.backend.context("provider"), current_date=TODAY)
+        result = await legacy_agent(model, self.backend).arun("Продажи", self.backend.context("provider"), current_date=TODAY)
         self.assertEqual(result.status, "needs_clarification")
         self.assertEqual(result.usage["total_tokens"], 36)
         self.assertEqual(result.cost_usd, "0.00003")
@@ -241,7 +246,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             model = create_qwen_model()
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
             model.client.sdk_configuration.async_client = client
-            result = await AnalyticsAgent(model, self.backend).arun(
+            result = await legacy_agent(model, self.backend).arun(
                 "Продажи", self.backend.context("transport", timeout_seconds=5), current_date=TODAY)
         self.assertEqual(result.error["code"], "MODEL_API_ERROR")
         self.assertEqual(len(requests), 1)
@@ -255,7 +260,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("предыдущий", messages[1].content)
                 return super()._generate(messages, *args, **kwargs)
         model = Inspecting(responses=[submit()])
-        result = await AnalyticsAgent(model, self.backend).arun("Январь 2025", self.backend.context("history"),
+        result = await legacy_agent(model, self.backend).arun("Январь 2025", self.backend.context("history"),
             current_date=TODAY, history="предыдущий вопрос: продажи")
         self.assertEqual(result.status, "completed")
 
@@ -278,7 +283,7 @@ class EvaluationTests(unittest.IsolatedAsyncioTestCase):
         cases = read_cases("evals/cases.jsonl")
         self.assertEqual(len(cases), 14)
         backend = FixtureBackend()
-        result = await AnalyticsAgent(ScriptedModel(responses=[submit()]), backend).arun(
+        result = await legacy_agent(ScriptedModel(responses=[submit()]), backend).arun(
             "Продажи", backend.context("grade"), current_date=TODAY)
         self.assertTrue(grade(result, cases[0].expect)["passed"])
         changed = Expected(status="completed", totals=["999.99"], arguments=[{"arguments": {
@@ -294,8 +299,8 @@ class EvaluationTests(unittest.IsolatedAsyncioTestCase):
             config = {"name": "scripted-test-model", "model": "test-only"}
             good = ScriptedModel(responses=[submit()])
             bad = ScriptedModel(responses=[AIMessage(content="42")])
-            first = await evaluate(bad, [case], settings=AgentSettings(), output=before, provider_config=config)
-            second = await evaluate(good, [case], settings=AgentSettings(), output=after, provider_config=config)
+            first = await evaluate(bad, [case], settings=AgentSettings(planner_mode="tools"), output=before, provider_config=config)
+            second = await evaluate(good, [case], settings=AgentSettings(planner_mode="tools"), output=after, provider_config=config)
             self.assertEqual((first["passed"], second["passed"]), (0, 1))
             self.assertTrue(second["complete"])
             for name in ["manifest.json", "summary.json", "results.jsonl", "prompt.md", "tools.json", "cases.jsonl"]:
@@ -304,7 +309,7 @@ class EvaluationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(comparison["improved"], ["sales-month#1"])
             self.assertEqual(comparison["regressed"], [])
             with self.assertRaises(ValueError):
-                await evaluate(good, [case], settings=AgentSettings(), output=after, provider_config=config)
+                await evaluate(good, [case], settings=AgentSettings(planner_mode="tools"), output=after, provider_config=config)
             record = json.loads((after / "results.jsonl").read_text())
             record["input"]["current_date"] = "2026-10-30"
             (after / "results.jsonl").write_text(json.dumps(record) + "\n")

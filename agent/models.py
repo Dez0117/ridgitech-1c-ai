@@ -7,6 +7,7 @@ class AgentSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     max_model_turns: int = Field(default=8, ge=1, le=20)
     max_parallel_steps: int = Field(default=2, ge=1, le=8)
+    planner_mode: Literal["structured", "tools"] = "structured"
 
 
 class AgentResult(BaseModel):
@@ -26,6 +27,8 @@ class AgentResult(BaseModel):
     prompt_hash: str = ""
     tools_hash: str = ""
     error: dict | None = None
+    verification: dict = Field(default_factory=dict)
+    charts: list[dict] = Field(default_factory=list)
 
 
 class TerminalMessage(BaseModel):
