@@ -52,7 +52,7 @@ def submit(payload=None):
 
 
 class ScriptedModel(BaseChatModel):
-    """Test transport, with no language understanding or network calls."""
+    """Тестовая модель возвращает заданные ответы без разбора текста и сетевых вызовов."""
     responses: list[AIMessage]
     delay: float = 0
     _cursor: int = PrivateAttr(default=0)
@@ -109,6 +109,73 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.model_calls, 5)
         errors = [event["result"].get("error", {}).get("code") for event in result.trace if event["event"] == "tool"]
         self.assertIn("STALE_PLAN", errors)
+
+    async def test_tools_incomplete_lookup_stops_before_next_model_call(self):
+        for empty in (False, True):
+            with self.subTest(empty=empty):
+                self.backend = FixtureBackend()
+                original = self.backend.call
+
+                async def incomplete(operation, *args, **kwargs):
+                    result = await original(operation, *args, **kwargs)
+                    if operation == "resolve_dimension":
+                        return result.model_copy(update={"data": [] if empty else result.data[:1],
+                            "complete": False, "stats": {"truncated": 1}})
+                    return result
+
+                self.backend.call = incomplete
+                result = await self.run_agent([
+                    tool_call("resolve_dimension", {"dimension": "counterparty", "query": "Контрагент"}),
+                    submit(),
+                ])
+                self.assertEqual(result.status, "needs_clarification", result.message)
+                self.assertIn("неполн", result.message.casefold())
+                self.assertIn("UUID", result.message)
+                self.assertIsNone(result.error)
+                self.assertIsNone(result.plan)
+                self.assertEqual(result.results, [])
+                self.assertEqual(result.model_calls, 1)
+                self.assertFalse(any(call["operation"] == "get_sales_turnovers" for call in self.backend.calls))
+
+    async def test_tools_incomplete_lookup_discards_plan_from_same_batch(self):
+        for plan_first in (False, True):
+            with self.subTest(plan_first=plan_first):
+                self.backend = FixtureBackend()
+                original = self.backend.call
+
+                async def incomplete(operation, *args, **kwargs):
+                    result = await original(operation, *args, **kwargs)
+                    if operation == "resolve_dimension":
+                        return result.model_copy(update={"data": result.data[:1], "complete": False,
+                            "stats": {"truncated": 1}})
+                    return result
+
+                self.backend.call = incomplete
+                plan = sales_plan()
+                plan["steps"][0]["arguments"]["filters"] = {"counterparty_id": "demo-a"}
+                lookup = tool_call("resolve_dimension", {"dimension": "counterparty", "query": "Контрагент"}, "lookup")
+                accepted = tool_call("submit_query_plan", {"plan": plan}, "plan")
+                messages = [accepted, lookup] if plan_first else [lookup, accepted]
+                result = await self.run_agent([AIMessage(content="", tool_calls=[message.tool_calls[0] for message in messages])])
+                self.assertEqual(result.status, "needs_clarification", result.message)
+                self.assertIsNone(result.plan)
+                self.assertEqual(result.results, [])
+                self.assertEqual(result.model_calls, 1)
+                self.assertFalse(any(call["operation"] == "get_sales_turnovers" for call in self.backend.calls))
+                events = [event for event in result.trace if event["event"] == "tool"]
+                self.assertEqual({event["name"] for event in events}, {"resolve_dimension", "submit_query_plan"})
+                self.assertTrue(all(event["result"]["ok"] for event in events))
+
+    async def test_tools_complete_lookup_still_allows_calculation(self):
+        plan = sales_plan()
+        plan["steps"][0]["arguments"]["filters"] = {"counterparty_id": "demo-a"}
+        result = await self.run_agent([
+            tool_call("resolve_dimension", {"dimension": "counterparty", "query": "Контрагент А"}),
+            submit(plan),
+        ])
+        self.assertEqual(result.status, "completed", result.message)
+        self.assertEqual(result.results[0]["data"]["total"], "1499.80")
+        self.assertEqual(result.model_calls, 2)
 
     async def test_two_periods_execute_and_compare_exactly(self):
         for dependent in [False, True]:
@@ -174,6 +241,38 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             return result
         self.backend.call = broken
         result = await self.run_agent([submit()])
+        self.assertEqual(result.error["code"], "INVALID_RESULT")
+        self.assertEqual(result.results, [])
+
+    async def test_tools_reject_changed_source_versions_after_plan_acceptance(self):
+        original = self.backend.call
+        for field in ("catalog_version", "semantic_version"):
+            with self.subTest(field=field):
+                async def changed(operation, arguments, **kwargs):
+                    result = await original(operation, arguments, **kwargs)
+                    if operation == "get_sales_turnovers" and arguments["period"]["start"] == "2024-01-01":
+                        result.sources.append({**result.sources[0], field: "changed-v2"})
+                    return result
+
+                with patch.object(self.backend, "call", changed):
+                    result = await self.run_agent([submit(sales_plan(two_periods=True))])
+                self.assertEqual(result.status, "failed")
+                self.assertEqual(result.error["code"], "INVALID_RESULT")
+                self.assertFalse(result.results or result.sources or result.comparisons)
+
+    async def test_tools_require_versions_even_for_empty_results(self):
+        original = self.backend.call
+
+        async def missing(operation, *args, **kwargs):
+            result = await original(operation, *args, **kwargs)
+            if operation == "get_sales_turnovers":
+                result.sources[0].pop("semantic_version")
+            return result
+
+        payload = sales_plan(period={"start": "2023-01-01", "end_exclusive": "2023-02-01"})
+        with patch.object(self.backend, "call", missing):
+            result = await self.run_agent([submit(payload)])
+        self.assertEqual(result.status, "failed")
         self.assertEqual(result.error["code"], "INVALID_RESULT")
         self.assertEqual(result.results, [])
 

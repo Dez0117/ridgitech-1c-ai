@@ -78,7 +78,9 @@ class OneCDataBackend:
             error = data.get("error", {}) if isinstance(data, dict) else {}
             if not isinstance(error, dict):
                 error = {}
-            codes = {"ACCESS_DENIED", "INVALID_ARGUMENTS", "UNAPPROVED_METRIC", "METRIC_NOT_FOUND", "ROW_LIMIT", "INCOMPLETE_DATA", "ODATA_AUTH", "ODATA_ERROR", "INVALID_SCHEMA", "INVALID_API_RESPONSE", "TIMEOUT", "API_UNAVAILABLE", "METADATA_STATE_ERROR"}
+            codes = {"ACCESS_DENIED", "INVALID_ARGUMENTS", "UNAPPROVED_METRIC", "METRIC_NOT_FOUND", "STALE_PLAN",
+                     "ROW_LIMIT", "INCOMPLETE_DATA", "ODATA_AUTH", "ODATA_ERROR", "INVALID_SCHEMA",
+                     "INVALID_API_RESPONSE", "TIMEOUT", "API_UNAVAILABLE", "METADATA_STATE_ERROR"}
             code = error.get("code")
             if not isinstance(code, str):
                 code = None
@@ -86,6 +88,7 @@ class OneCDataBackend:
             messages = {
                 "ACCESS_DENIED": "Источник или организация недоступны.",
                 "UNAPPROVED_METRIC": "Методика требует согласования или явного демонстрационного режима.",
+                "STALE_PLAN": "Каталог 1С изменился. Обновите определение метрики и составьте новый план.",
                 "ROW_LIMIT": "Превышен лимит данных; сузьте период.",
                 "INCOMPLETE_DATA": "Получена неполная выборка.",
                 "ODATA_AUTH": "Проверьте доступ сервисной учётной записи 1С.",
@@ -117,7 +120,10 @@ class OneCDataBackend:
         )
 
     async def call(self, operation, arguments, *, context, timeout):
-        if operation not in {"search_metrics", "get_metric_definition", "get_entity_schema", "resolve_dimension", "get_cash_receipts_by_direction"}:
+        if operation not in {"search_metrics", "get_metric_definition", "get_entity_schema", "resolve_dimension",
+                             "get_cash_outflows", "get_net_cash_flow", "get_cash_balance",
+                             "get_cash_receipts_by_direction", "get_sales_turnovers", "get_top_counterparties",
+                             "get_customer_balances", "get_supplier_balances"}:
             raise BackendError("UNSUPPORTED_OPERATION", "Операция ещё не подключена к реальной 1С.")
         self.calls.append({"operation": operation, "arguments": arguments})
         payload = {
@@ -131,6 +137,8 @@ class OneCDataBackend:
                 "allow_demo_metrics": context.allow_demo_metrics,
             },
         }
+        if context.expected_catalog_version is not None:
+            payload["expected_catalog_version"] = context.expected_catalog_version
         data = await self.request("POST", "v1/call", timeout=timeout, payload=payload)
         try:
             return BackendResult.model_validate(data)

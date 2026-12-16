@@ -27,6 +27,9 @@ def schema_diff(before, after):
             delta["keys_changed"] = {"before": old["keys"], "after": new["keys"]}
         if old.get("navigation", {}) != new.get("navigation", {}):
             delta["navigation_changed"] = {"before": old.get("navigation", {}), "after": new.get("navigation", {})}
+        for field in ("functions", "balance_fields"):
+            if old.get(field) != new.get(field):
+                delta[field + "_changed"] = {"before": old.get(field), "after": new.get(field)}
         if any(delta.values()):
             changed[name] = delta
     return {"entities_added": {name: after[name] for name in sorted(added)},

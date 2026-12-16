@@ -1,12 +1,13 @@
-"""Request-scoped LangChain tools with Markdown instructions and typed arguments."""
+"""Инструменты LangChain для одного запроса с инструкциями в Markdown и типизированными аргументами."""
 
 from pathlib import Path
 
 from langchain_core.tools import BaseTool, StructuredTool
 
 from . import (
+    get_cash_balance, get_cash_outflows, get_net_cash_flow,
     get_cash_receipts_by_direction, get_customer_balances, get_entity_schema,
-    get_metric_definition, get_sales_turnovers, get_top_counterparties,
+    get_metric_definition, get_sales_turnovers, get_supplier_balances, get_top_counterparties,
     resolve_dimension, search_metrics, submit_query_plan,
 )
 from ._models import BackendResult
@@ -22,12 +23,16 @@ MODULES = {
     "get_sales_turnovers": get_sales_turnovers,
     "get_top_counterparties": get_top_counterparties,
     "get_cash_receipts_by_direction": get_cash_receipts_by_direction,
+    "get_cash_outflows": get_cash_outflows,
+    "get_net_cash_flow": get_net_cash_flow,
+    "get_cash_balance": get_cash_balance,
     "get_customer_balances": get_customer_balances,
+    "get_supplier_balances": get_supplier_balances,
 }
 
 
 def create_tools(backend: AnalyticsBackend, context: ToolContext) -> list[BaseTool]:
-    """Create a fresh registry per request, then pass it to bind_tools / ToolNode."""
+    """Создать для каждого запроса отдельный набор инструментов для bind_tools и ToolNode."""
     runtime = Runtime(backend, context, MODULES)
 
     def bind(name):

@@ -1,0 +1,139 @@
+# Изменения вступают в силу после перезапуска сервиса данных.
+revision = "1.0.0"
+
+[joins.organization]
+target = "Catalog_Организации"
+from_key = "Организация_Key"
+to_key = "Ref_Key"
+method = "client_side_join"
+
+[joins.direction]
+target = "Catalog_НаправленияДеятельности"
+from_key = "НаправлениеДеятельности_Key"
+to_key = "Ref_Key"
+method = "client_side_join"
+
+[joins.counterparty]
+target = "Catalog_Контрагенты"
+from_key = "Контрагент_Key"
+to_key = "Ref_Key"
+method = "client_side_join"
+
+[entities."Catalog_Организации"]
+name = "Организации"
+synonyms = ["организация", "наша компания", "юридическое лицо"]
+description = "Собственные организации, по которым ведётся учёт. Определяют границы расчёта."
+
+[entities."Catalog_НаправленияДеятельности"]
+name = "Направления деятельности"
+synonyms = ["направление", "направление бизнеса"]
+description = "Направления для отбора денежных движений и анализа продаж."
+
+[entities."Catalog_Контрагенты"]
+name = "Контрагенты"
+synonyms = ["контрагент", "покупатель", "клиент", "поставщик"]
+description = "Участники продаж и взаиморасчётов. Одноимённые организации различаются по UUID."
+
+[entities."AccumulationRegister_ДвиженияДенежныхСредств_RecordType"]
+name = "Движения денежных средств"
+synonyms = ["ДДС", "движения денег"]
+description = "Фактические поступления и выбытия денег за период по организации и направлению."
+amount_field = "Сумма"
+links = ["organization", "direction"]
+
+[entities."AccumulationRegister_Продажи_RecordType"]
+name = "Продажи"
+synonyms = ["движения продаж", "обороты продаж"]
+description = "Движения продаж за период для расчёта оборотов и рейтинга контрагентов."
+amount_field = "Сумма"
+links = ["organization", "direction", "counterparty"]
+
+[entities."AccumulationRegister_ДенежныеСредства"]
+name = "Денежные средства"
+synonyms = ["остатки на счетах", "деньги в банке"]
+description = "Остатки организации на банковских счетах к моменту среза."
+function = "Balance"
+amount_field = "СуммаBalance"
+links = ["organization"]
+extra_dimensions = ["БанковскийСчет_Key"]
+
+[entities."AccumulationRegister_РасчетыСПокупателями"]
+name = "Расчёты с покупателями"
+synonyms = ["долги клиентов", "расчёты с клиентами"]
+description = "Остатки взаиморасчётов по каждому договору покупателя к моменту среза."
+function = "Balance"
+amount_field = "СуммаBalance"
+links = ["organization", "counterparty"]
+extra_dimensions = ["Договор_Key"]
+
+[entities."AccumulationRegister_РасчетыСПоставщиками"]
+name = "Расчёты с поставщиками"
+synonyms = ["долги поставщикам", "обязательства перед поставщиками"]
+description = "Остатки взаиморасчётов по каждому договору поставщика к моменту среза."
+function = "Balance"
+amount_field = "СуммаBalance"
+links = ["organization", "counterparty"]
+extra_dimensions = ["Договор_Key"]
+
+[metrics.cash_receipts_by_direction]
+name = "Поступления денежных средств по направлению"
+description = "Сумма активных движений вида «Поступление» за период по выбранному направлению."
+synonyms = ["поступления", "поступлений", "поступило", "деньги", "денег", "денежных", "направление", "направлению"]
+entity_name = "AccumulationRegister_ДвиженияДенежныхСредств_RecordType"
+approval = "demo"
+semantic_version = "cash-receipts-v1"
+
+[metrics.cash_outflows]
+name = "Выбытия денежных средств"
+description = "Фактические денежные списания по организации с возможностью отбора по направлению. Начисленные расходы не рассчитываются."
+synonyms = ["расходы", "расход", "потратили", "ушло", "выплаты", "выбытие", "списания"]
+entity_name = "AccumulationRegister_ДвиженияДенежныхСредств_RecordType"
+approval = "demo"
+semantic_version = "cash-outflows-v1"
+
+[metrics.net_cash_flow]
+name = "Чистый денежный поток"
+description = "Поступления за вычетом выбытий за один период по организации или направлению."
+synonyms = ["чистый поток", "денежного потока", "ЧДП", "нетто-поток"]
+entity_name = "AccumulationRegister_ДвиженияДенежныхСредств_RecordType"
+approval = "demo"
+semantic_version = "net-cash-flow-v1"
+
+[metrics.cash_balance]
+name = "Остаток денежных средств на банковских счетах"
+description = "Сумма остатков по всем банковским счетам организации на начало дня по Москве. Отрицательные остатки учитываются."
+synonyms = ["остаток", "остатки", "остатка", "денег", "деньги", "денежных", "средств", "счетах", "осталось"]
+entity_name = "AccumulationRegister_ДенежныеСредства"
+approval = "demo"
+semantic_version = "cash-balance-v1"
+
+[metrics.sales_turnovers]
+name = "Обороты продаж и топ контрагентов по продажам"
+description = "Сумма активных движений продаж с исходным знаком. Методика признания выручки не подтверждена."
+synonyms = ["продажи", "продаж", "продажам", "продано", "оборот", "обороты", "топ", "рейтинг", "контрагентов"]
+entity_name = "AccumulationRegister_Продажи_RecordType"
+approval = "demo"
+semantic_version = "sales-turnovers-v1"
+
+[metrics.customer_balances]
+name = "Дебиторская задолженность покупателей на начало дня"
+description = "Долг покупателей перед нами. Сумма положительных остатков по договорам без зачёта авансов. Сроки оплаты не учитываются."
+synonyms = ["дебиторская", "дебиторскую", "дебиторка", "дебиторку", "покупатели", "покупателя", "покупателей", "покупателям", "клиенты", "клиентов", "задолженность", "задолженности", "долг", "долги", "должны", "взаиморасчёты", "остатки"]
+entity_name = "AccumulationRegister_РасчетыСПокупателями"
+approval = "demo"
+semantic_version = "customer-balances-v1"
+
+[metrics.supplier_balances]
+name = "Кредиторская задолженность перед поставщиками на начало дня"
+description = "Наш долг перед поставщиками. Сумма положительных остатков по договорам без зачёта авансов. Сроки оплаты не учитываются."
+synonyms = ["кредиторская", "кредиторскую", "кредиторка", "кредиторку", "поставщик", "поставщики", "поставщиков", "поставщикам", "поставщиками", "поставщику", "поставщиком", "задолженность", "задолженности", "долг", "долги", "должны", "взаиморасчёты", "остатки"]
+entity_name = "AccumulationRegister_РасчетыСПоставщиками"
+approval = "demo"
+semantic_version = "supplier-balances-v1"
+
+# До согласования с методологом заказчика этот показатель не имеет источника и расчётного инструмента.
+[drafts.revenue]
+name = "Выручка"
+synonyms = ["выручка", "выручка от продаж"]
+description = "Нужно согласовать источник, момент признания, НДС, возвраты, валюту и контрольный отчёт 1С."
+approval = "draft"

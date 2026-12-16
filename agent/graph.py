@@ -17,12 +17,16 @@ from langgraph.prebuilt import ToolNode
 from langsmith import tracing_context
 from pydantic import ValidationError
 
+from services.onec_data.models import BALANCE_METRICS, BALANCE_REGISTERS
 from tools import BackendError, ToolContext, create_tools
 from tools._models import QueryPlan
 from tools._runtime import canonical
 from .models import AgentResult, AgentSettings, TerminalMessage
-from .planning import Intent, assemble
-from .presentation import answer, charts, verify_results
+from .calendar import DateClarification
+from .planning import (Intent, assemble, balance_plan_issue, cash_selection, check_cash_steps,
+                       demo_metric_issue, user_turns)
+from .presentation import (CASH_METHODS, TITLES, answer, charts, counterparty_labels,
+                           verify_balances, verify_cash, verify_results)
 
 
 DEFAULT_PROMPT = Path(__file__).parent / "prompts" / "system.md"
@@ -82,6 +86,14 @@ def render_results(plan, records):
     comparisons = []
     sections = []
     for record in records:
+        sources = record.get("sources")
+        if not isinstance(sources, list) or not sources:
+            raise ValueError("Отсутствуют источники результата.")
+        for source in sources:
+            if not isinstance(source, dict) or any(
+                source.get(field) != plan[field] for field in ("semantic_version", "catalog_version")
+            ):
+                raise ValueError("Версии источника не соответствуют принятому плану.")
         data = record["data"]
         if not isinstance(data, dict) or not isinstance(data.get("unit"), str) or not data["unit"]:
             raise ValueError("Отсутствует единица результата.")
@@ -98,20 +110,39 @@ def render_results(plan, records):
     units = {record["data"].get("unit") for record in records if isinstance(record["data"], dict)} - {None}
     if len(units) > 1:
         raise ValueError("Единицы результатов различаются; сравнение невозможно.")
+    names = counterparty_labels(row for record in records for row in record["data"]["rows"])
     for record in records:
         data = record["data"]
         arguments = record["arguments"]
         period = arguments.get("period")
         when = (f"[{period['start']}, {period['end_exclusive']})" if period else arguments.get("as_of", ""))
-        title = {"get_sales_turnovers": "Обороты продаж", "get_top_counterparties": "Топ контрагентов",
-                 "get_cash_receipts_by_direction": "Поступления денег", "get_customer_balances": "Задолженность покупателей"}[record["tool"]]
+        title = TITLES[record["tool"]]
         label = f"{title}; организация {plan['organization_id']}; {when}"
-        if isinstance(data, dict) and data.get("rows") == []:
+        if record["tool"] in CASH_METHODS:
+            verify_cash(plan, record)
+            if arguments.get("direction_id"):
+                label += " / направление " + arguments["direction_id"]
+            summary = "Данных нет." if data["total"] is None else f"Итого {data['total']} {data['unit']}."
+            sections.append("\n".join([label, CASH_METHODS[record["tool"]], summary]))
+        elif record["tool"] in BALANCE_METRICS and (arguments.get("metric_id") in BALANCE_REGISTERS or any(
+                source.get("kind") == "odata" for source in record["sources"])):
+            verify_balances(record)
+            lines = [label, "Срез на начало дня по Москве. Показаны положительные остатки по договорам без зачёта авансов."]
+            if arguments.get("counterparty_ids"):
+                lines.append("Отбор по контрагентам — " + ", ".join(arguments["counterparty_ids"]))
+            if data["total"] is None:
+                lines.append("На дату среза записей нет.")
+            else:
+                lines.append(f"Итого {data['total']} {data['unit']}")
+                if arguments.get("group_by"):
+                    lines.extend(f"{names[row['counterparty_id']]} — {row['value']} {data['unit']}" for row in data["rows"])
+            sections.append("\n".join(lines))
+        elif isinstance(data, dict) and data.get("rows") == []:
             sections.append(label + ": данных нет.")
         elif isinstance(data, dict) and record["tool"] == "get_top_counterparties":
             rows = data.get("rows", [])
             sections.append(label + ":\n" + "\n".join(
-                f"{i}. {row.get('counterparty_name', row.get('counterparty_id', ''))}: {row['value']} {data['unit']}"
+                f"{i}. {names.get(row['counterparty_id'], row['counterparty_id'])}: {row['value']} {data['unit']}"
                 for i, row in enumerate(rows, 1)))
         elif isinstance(data, dict) and data.get("total") is not None:
             sections.append(label + f": {data['total']} {data.get('unit', '')}.")
@@ -178,7 +209,8 @@ class AnalyticsAgent:
             trace.append({"event": "tool", "name": name, "call_id": "deterministic-" + str(len(trace)), "result": payload})
             if payload.get("ok") is not True:
                 failure = payload.get("error") or error("TOOL_ERROR", "Ошибка инструмента.")
-                raise BackendError(failure["code"], failure["message"])
+                raise BackendError(failure["code"], failure["message"], failure.get("retryable") is True,
+                                   details=failure.get("details"))
             return payload
 
         async def prepare_catalog(state):
@@ -193,7 +225,8 @@ class AnalyticsAgent:
                 if not catalog:
                     raise BackendError("UNAPPROVED_METRIC", "Нет доступных метрик с согласованной или явно разрешённой демонстрационной методикой.")
             except BackendError as exc:
-                return {"trace": trace, "error": error(exc.code, exc.message)}
+                return {"trace": trace, "error": error(exc.code, exc.message, retryable=exc.retryable,
+                    **({"details": exc.details} if exc.details else {}))}
             system = self.prompt + "\nДоверенный контекст:\n" + canonical(trusted)
             system += "\nПолный каталог доступных метрик и операций:\n" + canonical(list(catalog.values()))
             return {"catalog": catalog, "trace": trace, "messages": [SystemMessage(id="system", content=system)]}
@@ -220,7 +253,8 @@ class AnalyticsAgent:
                     selected_organization_id=selected_organization_id)
                 return {**decision, "trace": trace, "repair": False}
             except BackendError as exc:
-                return {"trace": trace, "error": error(exc.code, exc.message)}
+                return {"trace": trace, "error": error(exc.code, exc.message, retryable=exc.retryable,
+                    **({"details": exc.details} if exc.details else {}))}
 
         def remaining():
             value = deadline - time.monotonic()
@@ -275,16 +309,48 @@ class AnalyticsAgent:
             trace = list(state["trace"])
             accepted = state["plan"]
             failure = None
+            clarification = None
             for message, payload in tool_responses(state["messages"]):
                 trace.append({"event": "tool", "name": message.name, "call_id": message.tool_call_id, "result": payload})
                 if message.name == "submit_query_plan" and payload.get("ok"):
                     accepted = QueryPlan.model_validate_json(canonical(payload["data"]["plan"])).model_dump(mode="json")
+                    if payload["data"].get("metric_approval") == "demo":
+                        turns = [*user_turns(history), question]
+                        steps = accepted["steps"]
+                        operation = steps[0]["tool"]
+                        async def invoke(name, arguments):
+                            return await invoke_tool(name, arguments, trace)
+                        try:
+                            cash = cash_selection(turns, operation, current_date, payload["data"].get("metric_synonyms", []))
+                            issue = demo_metric_issue(turns, operation, context.allowed_metric_ids)
+                            if issue:
+                                clarification = issue["terminal"]
+                                continue
+                            if cash:
+                                await check_cash_steps(cash, steps, selected_organization_id, invoke, {})
+                            elif operation in BALANCE_METRICS:
+                                if selected_organization_id and accepted["organization_id"] != selected_organization_id:
+                                    raise DateClarification("Организация в плане не совпадает с выбранной. Уточните организацию.")
+                                issue = await balance_plan_issue(turns, [step["arguments"] for step in steps],
+                                                                 current_date, invoke, operation=operation)
+                        except DateClarification as exc:
+                            clarification = {"status": "needs_clarification", "message": str(exc)}
+                            continue
+                        except BackendError as exc:
+                            return {"trace": trace, "plan": None, "error": error(
+                                exc.code, exc.message, retryable=exc.retryable,
+                                **({"details": exc.details} if exc.details else {}))}
+                        if issue:
+                            clarification = issue["terminal"]
+                elif message.name == "resolve_dimension" and payload.get("ok") and payload.get("complete") is not True:
+                    clarification = {"status": "needs_clarification",
+                        "message": "Поиск по справочнику неполный. Уточните название объекта или укажите UUID."}
                 elif payload.get("error", {}).get("code") in {
                     "TIMEOUT", "TOOL_BUDGET", "API_UNAVAILABLE", "INVALID_API_RESPONSE", "INVALID_DEFINITION",
                     "UNAPPROVED_METRIC", "ACCESS_DENIED",
                 }:
                     failure = payload["error"]
-            return {"trace": trace, "plan": accepted, "error": failure}
+            return {"trace": trace, "plan": None if clarification else accepted, "error": failure, "terminal": clarification}
 
         async def prepare_execution(state):
             emit("executing")
@@ -302,6 +368,7 @@ class AnalyticsAgent:
             records, trace = dict(state["results"]), list(state["trace"])
             steps = {step["step_id"]: step for step in state["plan"]["steps"]}
             failure = None
+            row_limit = None
             responses = tool_responses(state["messages"])
             if len(responses) != len(state["batch"]):
                 return {"error": error("INCOMPLETE_DATA", "Не получены результаты всех шагов.")}
@@ -309,11 +376,16 @@ class AnalyticsAgent:
                 step_id = message.tool_call_id.removeprefix("exec-")
                 trace.append({"event": "calculation", "step_id": step_id, "name": message.name, "result": payload})
                 if payload.get("ok") is not True:
-                    failure = payload.get("error") or error("TOOL_ERROR", "Не удалось выполнить расчёт.")
+                    problem = payload.get("error") or error("TOOL_ERROR", "Не удалось выполнить расчёт.")
+                    # После сбоя соседние шаги получают ROW_LIMIT из-за закрытия общего бюджета.
+                    if problem["code"] == "ROW_LIMIT" and not problem.get("details"):
+                        row_limit = row_limit or problem
+                    elif failure is None:
+                        failure = problem
                 else:
                     step = steps[step_id]
                     records[step_id] = {"step_id": step_id, "tool": step["tool"], "arguments": step["arguments"], **payload}
-            return {"results": records, "trace": trace, "error": failure}
+            return {"results": records, "trace": trace, "error": failure or row_limit}
 
         async def verify_and_present(state):
             emit("verifying")
@@ -353,7 +425,7 @@ class AnalyticsAgent:
             builder.add_edge(START, "planner")
             builder.add_conditional_edges("planner", lambda s: END if s["error"] or not s["messages"][-1].tool_calls else "planning_tools")
         builder.add_edge("planning_tools", "inspect_plan")
-        builder.add_conditional_edges("inspect_plan", lambda s: END if s["error"] else "prepare_execution" if s["plan"] else "planner")
+        builder.add_conditional_edges("inspect_plan", lambda s: END if s["error"] or s["terminal"] else "prepare_execution" if s["plan"] else "planner")
         builder.add_conditional_edges("prepare_execution", lambda s: END if s["error"] else "calculation_tools")
         builder.add_edge("calculation_tools", "inspect_execution")
         builder.add_conditional_edges("inspect_execution", lambda s: END if s["error"] else
@@ -395,7 +467,7 @@ class AnalyticsAgent:
             try:
                 message, comparisons = render_results(state["plan"], records)
             except (ValueError, InvalidOperation, KeyError, TypeError):
-                problem = error("INVALID_RESULT", "Результат не прошёл проверку единиц или числовых значений.")
+                problem = error("INVALID_RESULT", "Результат не прошёл проверку источников, единиц или числовых значений.")
                 return AgentResult(status="failed", message=problem["message"], error=problem, **common)
             sources = {canonical(source): source for record in records for source in record.get("sources", [])}
             warnings = list(dict.fromkeys(w for record in records for w in record.get("warnings", [])))

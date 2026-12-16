@@ -1,9 +1,10 @@
+import asyncio
 import copy
 import json
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
@@ -11,7 +12,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from agent.evaluation import EvalCase, Expected, evaluate, grade, read_cases
+from agent import __main__ as cli
+from agent.evaluation import EvalCase, Expected, evaluate, grade, onec_summary, onec_timing, read_cases, read_onec_suite
 from agent.models import AgentResult, AgentSettings
 from backend.integrations.onec_data_backend import OneCDataBackend
 from scripts.build_onec_golden import oracle
@@ -119,6 +121,61 @@ def test_transport_failure_is_not_a_successful_policy_refusal():
     assert grade(result, wanted)["passed"]
 
 
+def test_onec_suite_selects_live_cases_and_smoke_checks_before_model_creation():
+    cases, reference = read_onec_suite()
+    live = [case for path in Path("evals/onec").glob("*-live.jsonl") for case in read_cases(path)]
+    assert len(cases) == len({case.id for case in cases}) == 18
+    assert {case.id for case in cases[3:]} == {case.id for case in live}
+    assert cases[0].expect.totals == ["5988658.00"]
+    assert cases[1].expect.comparison_delta and len(cases[1].expect.totals) == 2
+    assert cases[2].expect.error_code == "UNSUPPORTED_METRIC" and cases[2].expect.no_calculations
+    flags = ["eval", "--backend", "onec", "--allow-demo", "--onec-suite"]
+    with patch.object(cli, "create_qwen_model") as model, patch.object(cli, "evaluate", new_callable=AsyncMock) as run:
+        for invalid in (["eval", "--onec-suite"], ["eval", "--backend", "onec", "--onec-suite"],
+                        [*flags, "--snapshot", "archive"]):
+            with pytest.raises(ValueError):
+                asyncio.run(cli.execute(cli.parser().parse_args(invalid)))
+        with pytest.raises(SystemExit):
+            cli.parser().parse_args([*flags, "--cases", "other.jsonl"])
+        model.assert_not_called()
+        run.return_value = {"cases": 6}
+        asyncio.run(cli.execute(cli.parser().parse_args([*flags, "--limit", "3", "--repeat", "2"])))
+        assert run.await_args.args[1] == cases[:3]
+        assert run.await_args.kwargs["reference"] == reference
+        assert run.await_args.kwargs["repeat"] == 2
+
+
+def test_onec_metrics_separate_mixed_cache_unknowns_errors_and_expected_refusal():
+    def row(seconds, *steps, status="completed", passed=True, code=None):
+        result = AgentResult(status=status, request_id="q", message="Ответ", elapsed_seconds=seconds,
+                             results=list(steps), error={"code": code} if code else None)
+        return {"run_key": str(seconds), "result": result.model_dump(), "grade": {"passed": passed},
+                "onec": onec_timing(result, context_seconds=0.1)}
+
+    hit = {"tool": "get_cash_balance", "stats": {"cache_hit": 1, "rows": 2, "upstream_requests": 0, "upstream_bytes": 0}}
+    miss = {"tool": "get_cash_balance", "stats": {"cache_hit": 0, "rows": 4, "upstream_requests": 2, "upstream_bytes": 123}}
+    sales = {"tool": "get_sales_turnovers", "stats": {"rows": 8, "join_rows": 3, "join_pages": 1}}
+    unknown = {"tool": "get_cash_balance", "stats": {"rows": 1}}
+    rows = [row(10, hit, hit), row(10.01, hit), row(60, hit, miss), row(60.01, sales),
+            row(8, hit, unknown), row(0, hit), row(2, status="needs_clarification"),
+            row(3, status="failed", code="UNSUPPORTED_METRIC"), row(4, status="failed", passed=False, code="TIMEOUT")]
+    summary = onec_summary(rows)
+    limits, usage = summary["nfr1"], summary["nfr7"]
+    assert limits["cached"]["measured"] == limits["full"]["measured"] == 2
+    assert limits["cached"]["within_limit_rate"] == limits["full"]["within_limit_rate"] == 0.5
+    assert limits["exceeded_cases"] == ["10.01", "60.01"]
+    assert limits["unmeasured"] == 2
+    assert usage["errors"] == usage["timeouts"] == usage["clarifications"] == usage["expected_rejections"] == 1
+    assert usage["error_rate"] == usage["clarification_rate"] == 1 / 9
+    assert usage["traffic"]["upstream_bytes"] == {"observed": 123, "measured_steps": 7}
+    assert usage["traffic"]["upstream_requests"]["observed"] == 2
+    assert usage["traffic"]["join_rows"] == {"observed": 3, "measured_steps": 1}
+    assert usage["traffic"]["join_pages"]["observed"] == 1
+    missing = onec_summary([row(4, unknown)])
+    assert missing["nfr1"]["full"]["within_limit_rate"] is None
+    assert missing["nfr7"]["traffic"]["upstream_requests"]["observed"] is None
+
+
 def test_real_eval_routes_through_http_adapter_and_closes_clients():
     definition = {"metric_id": METRIC, "name": "Поступления", "approval": "demo", "semantic_version": "demo-v1",
                   "catalog_version": "catalog-v1", "supported_tools": ["get_cash_receipts_by_direction"],
@@ -132,9 +189,12 @@ def test_real_eval_routes_through_http_adapter_and_closes_clients():
         if request.url.path == "/v1/bootstrap":
             return httpx.Response(200, json=bootstrap)
         body = json.loads(request.content)
+        if body["operation"] == "get_cash_receipts_by_direction":
+            assert body["expected_catalog_version"] == definition["catalog_version"]
         data = definition if body["operation"] == "get_metric_definition" else {"total": "0.30", "rows": [{"value": "0.30"}], "unit": "ед. учёта"}
         return httpx.Response(200, json={"data": data, "complete": True, "stats": {"rows": 2},
-                                        "sources": [{"kind": "odata", "entity": "register"}]})
+                                        "sources": [{"kind": "odata", "entity": "register",
+                                                     "semantic_version": "demo-v1", "catalog_version": "catalog-v1"}]})
     def create(url, token):
         client = OneCDataBackend(url, token, transport=httpx.MockTransport(route))
         clients.append(client)
@@ -142,7 +202,6 @@ def test_real_eval_routes_through_http_adapter_and_closes_clients():
     case = EvalCase(id="http", question="Поступления за январь по разработке", category="calculation",
                     current_date=date(2026, 11, 16), selected_organization_id=ORG,
                     expect=Expected(status="completed", totals=["0.30"], units=["ед. учёта"]))
-    import asyncio
     with TemporaryDirectory() as folder, patch("backend.integrations.onec_data_backend.OneCDataBackend", side_effect=create):
         summary = asyncio.run(evaluate(Planner(), [case], settings=AgentSettings(planner_mode="tools"), output=Path(folder),
             provider_config={"model": "test-only"}, backend="onec", allow_demo_metrics=True))
@@ -150,6 +209,11 @@ def test_real_eval_routes_through_http_adapter_and_closes_clients():
         manifest = json.loads((Path(folder) / "manifest.json").read_text())
         assert manifest["backend"] == "onec_live" and manifest["dataset_hash_kind"] == "catalog_only_not_rows"
         assert summary["by_category"]["calculation"]["passed"] == 1
-        assert len(json.loads((Path(folder) / "results.jsonl").read_text())["backend_calls"]) == 2
+        record = json.loads((Path(folder) / "results.jsonl").read_text())
+        assert len(record["backend_calls"]) == 2
+        assert 0 < record["onec"]["context_seconds"] <= record["result"]["elapsed_seconds"]
+        assert record["onec"]["mode"] == "full" and record["onec"]["limit_seconds"] == 60
+        assert summary["onec"]["nfr7"]["traffic"]["rows"]["observed"] == 2
+        assert summary["onec"]["nfr1"]["full"]["within_limit"] == 1
     assert all(client.http.is_closed for client in clients)
     assert any(request.url.path == "/v1/call" for request in requests)

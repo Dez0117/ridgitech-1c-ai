@@ -9,11 +9,15 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from tools import BackendError
-from .models import ENTITIES
+from .models import BALANCE_REGISTERS, CASH_BALANCE, CASH_BALANCE_METRIC_ID, ENTITIES
 
 
 Identifier = Annotated[str, Field(pattern=r"^[^\W\d]\w{0,199}$")]
 Value = str | bool | int | float
+BALANCE_DIMENSIONS = {
+    **dict.fromkeys(BALANCE_REGISTERS.values(), ("Организация", "Контрагент", "Договор")),
+    CASH_BALANCE: ("Организация", "БанковскийСчет"),
+}
 
 
 class QueryPart(BaseModel):
@@ -63,6 +67,39 @@ class CompiledQuery:
 
 def string_literal(value):
     return "'" + value.replace("'", "''") + "'"
+
+
+@dataclass(frozen=True)
+class BalanceQuery:
+    """Регистр определяется по метрике и входит в ключ кэша каждого среза."""
+
+    metric_id: str
+    point: datetime
+    organization_id: str
+    counterparty_ids: tuple[str, ...] = ()
+
+    @property
+    def register(self):
+        if self.metric_id == CASH_BALANCE_METRIC_ID:
+            if self.counterparty_ids:
+                raise BackendError("INVALID_ARGUMENTS", "Для остатка денег нет отбора по контрагентам.")
+            return CASH_BALANCE
+        if self.metric_id not in BALANCE_REGISTERS:
+            raise BackendError("ACCESS_DENIED", "Для метрики недоступна функция остатков.")
+        return BALANCE_REGISTERS[self.metric_id]
+
+    @property
+    def dimensions(self):
+        return BALANCE_DIMENSIONS[self.register]
+
+    def path(self):
+        condition = "Организация_Key eq " + literal(self.organization_id, "Edm.Guid")
+        if self.counterparty_ids:
+            terms = ["Контрагент_Key eq " + literal(key, "Edm.Guid") for key in self.counterparty_ids]
+            condition += " and (" + " or ".join(terms) + ")"
+        period = literal(self.point.isoformat(), "Edm.DateTime")
+        return (f"{self.register}/Balance(Period={period},Condition={string_literal(condition)},"
+                f"Dimensions='{','.join(self.dimensions)}')")
 
 
 def literal(value, kind):

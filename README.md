@@ -13,11 +13,40 @@
 В [сравнении на одном снимке](evals/onec/quality-v2-report.md) по три повтора:
 156/216 → 207/216 успешных сценариев; отложенная группа 37/54 → 46/54.
 
-[Внутренний сервис данных 1С и HTTP-адаптер](docs/data/onec.md) поддерживают
-сценарий «поступления по направлению». Переключение источника задаётся
-`ANALYTICS_BACKEND=fixture|onec`; по умолчанию сохраняются синтетические данные.
-Локальная сквозная проверка: `.venv/bin/python scripts/check_onec.py --allow-demo`
-при запущенном `.venv/bin/python -m services.onec_data`.
+[Внутренний сервис данных 1С и HTTP-адаптер](docs/data/onec.md) считают поступления
+по направлению, выбытия денег, чистый денежный поток, обороты продаж и топ контрагентов.
+На начало дня по Москве доступны остатки денег на банковских счетах, долги покупателей
+и задолженность перед поставщиками.
+[Справочник показателей](services/onec_data/semantic_catalog.toml) можно проверить без подключения к 1С командой
+`.venv/bin/python -m scripts.check_semantic_catalog`.
+[Форма сверки с заказчиком](docs/data/metric-approval.md) содержит вопросы по методике выручки.
+
+[Проверка перед пилотом](docs/data/acceptance.md) включает замеры производительности, настройку мониторинга и воспроизведение тайм-аутов.
+Локальный прогон восьми операций без подключения к внешним системам запускается командой
+`.venv/bin/python -m scripts.benchmark_onec`. [Единый набор из 18 вопросов](evals/onec/README.md#общий-прогон-живой-1с)
+предназначен для отдельного прогона с живой 1С и моделью.
+
+При `ANALYTICS_BACKEND=onec`
+используется живая 1С, по умолчанию выбран `fixture`. Методика и валюта требуют
+подтверждения заказчиком. Для проверки без внешней LLM запустите
+`.venv/bin/python -m services.onec_data`, затем в другом терминале выполните
+
+```bash
+.venv/bin/python scripts/check_onec.py --allow-demo
+.venv/bin/python scripts/check_onec.py --allow-demo --metric sales
+.venv/bin/python scripts/check_onec.py --allow-demo --metric top --limit 5 --chart bar
+.venv/bin/python scripts/check_onec.py --allow-demo --metric balances --as-of 2025-02-01 --by-counterparty
+.venv/bin/python scripts/check_onec.py --allow-demo --metric payables --as-of 2025-02-01 --by-counterparty --chart bar
+.venv/bin/python scripts/check_onec.py --allow-demo --metric outflows --direction 'Разработка ПО'
+.venv/bin/python scripts/check_onec.py --allow-demo --metric net-flow --compare-start 2025-02-01 --compare-end-exclusive 2025-03-01 --chart bar
+.venv/bin/python scripts/check_onec.py --allow-demo --metric cash-balance --as-of 2025-02-01 --compare-as-of 2025-01-01
+```
+
+Контрольные вопросы [по продажам](evals/onec/sales-live.jsonl),
+[по долгам покупателей](evals/onec/balances-live.jsonl),
+[по задолженности перед поставщиками](evals/onec/payables-live.jsonl) и
+[по денежным средствам](evals/onec/cash-live.jsonl) рассчитаны на живую
+демобазу. Адаптер исторического снимка v1/v2 поддерживает только поступления по направлению.
 
 ## Веб-приложение
 
@@ -172,7 +201,7 @@ CLI сохраняет результаты локально. Веб-прило�
 
 ## Tools и тесты
 
-- [9 tools: Python и Markdown](tools/)
+- [13 инструментов на Python с инструкциями в Markdown](tools/)
 - [Контракты и подключение tools](docs/agent/tools.md)
 - [Тесты графа, провайдера и прогонов](tests/test_agent.py)
 

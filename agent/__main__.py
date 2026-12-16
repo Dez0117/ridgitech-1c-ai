@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from pydantic import ValidationError
 from tools import BackendError
 
-from .evaluation import compare_runs, default_output, evaluate, read_cases
+from .evaluation import compare_runs, default_output, evaluate, read_cases, read_onec_suite
 from .fixture_backend import FixtureBackend
 from .graph import AnalyticsAgent
 from .models import AgentSettings
@@ -28,7 +28,9 @@ def parser():
     run.add_argument("--today", type=date.fromisoformat, default=None)
     run.add_argument("--history", type=Path, help="UTF-8 файл с историей диалога")
     evaluation = commands.add_parser("eval", help="Прогон JSONL-набора с проверкой эталонов")
-    evaluation.add_argument("--cases", type=Path, default=Path("evals/cases.jsonl"))
+    selection = evaluation.add_mutually_exclusive_group()
+    selection.add_argument("--cases", type=Path, default=Path("evals/cases.jsonl"))
+    selection.add_argument("--onec-suite", action="store_true", help="Единый набор контрольных вопросов для живой 1С")
     evaluation.add_argument("--out", type=Path)
     evaluation.add_argument("--limit", type=int)
     evaluation.add_argument("--repeat", type=int, default=1)
@@ -64,7 +66,14 @@ async def execute(args):
     if args.command == "eval":
         if not 1 <= args.repeat <= 10 or (args.limit is not None and args.limit < 1):
             raise ValueError("repeat должен быть от 1 до 10, limit должен быть положительным.")
-        cases = read_cases(args.cases)
+        if args.onec_suite:
+            if args.backend != "onec" or not args.allow_demo or args.snapshot is not None:
+                raise ValueError("--onec-suite требует --backend onec --allow-demo и несовместим с --snapshot.")
+            cases, reference = read_onec_suite()
+        else:
+            cases = read_cases(args.cases)
+            reference_path = args.cases.with_suffix(".meta.json")
+            reference = json.loads(reference_path.read_text(encoding="utf-8")) if reference_path.exists() else None
         cases = cases[:args.limit] if args.limit else cases
     model = create_qwen_model(model=args.model, temperature=args.temperature, max_tokens=args.max_tokens,
                               reasoning=args.reasoning, seed=args.seed)
@@ -80,8 +89,6 @@ async def execute(args):
     output = args.out or default_output()
     config = {"name": "openrouter", "model": model.model_name, "temperature": args.temperature,
               "max_tokens": args.max_tokens, "reasoning": args.reasoning, "seed": args.seed}
-    reference_path = args.cases.with_suffix(".meta.json")
-    reference = json.loads(reference_path.read_text(encoding="utf-8")) if reference_path.exists() else None
     summary = await evaluate(model, cases, settings=settings, output=output, provider_config=config,
         prompt=prompt, timeout=args.timeout, repeat=args.repeat,
         backend=args.backend, onec_url=args.onec_url or os.environ.get("ONEC_DATA_URL", "http://127.0.0.1:8011"),

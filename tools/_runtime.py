@@ -21,6 +21,7 @@ class ToolContext:
     max_calls: int = 24
     allow_demo_metrics: bool = False
     remaining_rows: int | None = None
+    expected_catalog_version: str | None = None
 
     def __post_init__(self):
         if not self.request_id or not self.base_id:
@@ -55,6 +56,23 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
 
 
+def semantic_source_fields(definition):
+    """Выделить реквизиты для сверки с каждым источником после расчёта."""
+    fields = ("amount_field", "semantic_digest", "catalog_revision")
+    if not any(key in definition for key in fields):
+        # Прежние адаптеры не передают реквизиты семантического справочника.
+        return {}
+    version = definition.get("catalog_version")
+    if not isinstance(version, str) or any(
+        not isinstance(definition.get(key), str) or not definition[key].strip() for key in fields
+    ):
+        raise ValueError("Неполные реквизиты семантического справочника.")
+    schema, _, digest = version.partition(".")
+    if not schema or "." in digest or digest != definition["semantic_digest"]:
+        raise ValueError("Хеш справочника не соответствует версии каталога.")
+    return {key: definition[key] for key in (*fields, "catalog_version", "semantic_version")}
+
+
 class Runtime:
     def __init__(self, backend, context, modules):
         self.backend, self.context, self.modules = backend, context, modules
@@ -62,6 +80,9 @@ class Runtime:
         self.calls = 0
         self.plan = None
         self.plan_id = None
+        self.plan_approval = None
+        self.plan_source_fields = {}
+        self.plan_synonyms = []
         self.steps = {}
         self.results = {}
         self.step_locks = {}
@@ -133,8 +154,10 @@ class Runtime:
                     try:
                         result = await self.read_business(operation, arguments, replace(self.context, remaining_rows=remaining))
                         rows = result["stats"].get("rows")
-                        if type(rows) is not int or rows < 0:
+                        joined = result["stats"].get("join_rows", 0)
+                        if type(rows) is not int or rows < 0 or type(joined) is not int or joined < 0:
                             raise BackendError("INVALID_API_RESPONSE", "API не сообщил корректное число обработанных строк.")
+                        rows += joined
                         if rows > remaining:
                             raise BackendError("ROW_LIMIT", "Превышен общий бюджет строк плана.")
                     except BaseException:
@@ -146,13 +169,18 @@ class Runtime:
             return result
 
     async def read_business(self, operation, arguments, context):
+        context = replace(context, expected_catalog_version=self.plan["catalog_version"])
         result = await self.read(operation, arguments, context=context)
         if result["complete"] is not True:
             raise BackendError("INCOMPLETE_DATA", "Выборка неполная; сузьте период или фильтры.")
         if not result["sources"]:
             raise BackendError("MISSING_SOURCES", "API не указал источники результата.")
+        if self.plan_source_fields:
+            for source in result["sources"]:
+                if not isinstance(source, dict) or not self.plan_source_fields.items() <= source.items():
+                    raise BackendError("INVALID_RESULT", "Источник не соответствует принятой методике расчёта.")
         data = result["data"]
-        if not data or (isinstance(data, dict) and data.get("rows") == []):
+        if not data or (isinstance(data, dict) and data.get("rows") == [] and data.get("total") is None):
             result["warnings"].append("Выборка пуста; отсутствие данных не подтверждает нулевой итог.")
         return result
 
