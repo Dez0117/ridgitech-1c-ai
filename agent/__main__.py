@@ -34,7 +34,7 @@ def parser():
     evaluation.add_argument("--out", type=Path)
     evaluation.add_argument("--limit", type=int)
     evaluation.add_argument("--repeat", type=int, default=1)
-    evaluation.add_argument("--backend", choices=["fixture", "onec", "onec-snapshot"], default="fixture")
+    evaluation.add_argument("--backend", choices=["fixture", "onec", "onec-snapshot", "onec-replay"], default="fixture")
     evaluation.add_argument("--snapshot", type=Path, help="Папка снимка для воспроизводимых прогонов 1С")
     evaluation.add_argument("--onec-url", default=None, help="HTTP-адрес внутреннего сервиса данных")
     evaluation.add_argument("--allow-demo", action="store_true", help="Разрешить демонстрационную методику 1С")

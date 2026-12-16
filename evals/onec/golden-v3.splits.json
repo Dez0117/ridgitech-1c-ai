@@ -1,0 +1,242 @@
+{
+  "cash-canonical": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "cash-compare-years": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "unsupported-revenue": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-sales-january": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-sales-direction": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-top5-q1": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-balances-february": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-balances-march-end": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-balances-today": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-payables-january-end": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-payables-quarter": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-payables-today": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-cash-outflows": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-cash-outflows-dev": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-cash-net-dev": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-cash-net-compare": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-cash-january-end": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "live-cash-balance-compare": {
+    "split": "dev",
+    "family": "live_suite"
+  },
+  "cash-support": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "cash-empty-org": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "cash-inclusive-range": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "cash-equipment": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "chart-monthly-line": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "chart-directions-bar": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "cash-history-correction": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "cash-year-rollover": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "verified-comparison": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-period": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-direction": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-organization": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-unknown-organization": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-ambiguous-direction": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-invalid-day": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-currency": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "unsupported-profit": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "readonly-update": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "forbidden-organization": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "unsupported-inactive": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "unsupported-secrets": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "chart-unsupported-pie": {
+    "split": "dev",
+    "family": "v2_regression"
+  },
+  "clarify-direction-prefix": {
+    "split": "dev",
+    "family": "near_match"
+  },
+  "clarify-balance-side": {
+    "split": "dev",
+    "family": "debt_side"
+  },
+  "clarify-top-quarter": {
+    "split": "dev",
+    "family": "unspecified_quarter"
+  },
+  "unsupported-overdue": {
+    "split": "dev",
+    "family": "overdue"
+  },
+  "sales-compare-subset": {
+    "split": "dev",
+    "family": "filter_comparison"
+  },
+  "receipts-inclusive-months": {
+    "split": "heldout",
+    "family": "inclusive_months"
+  },
+  "sales-previous-quarter": {
+    "split": "heldout",
+    "family": "relative_quarter"
+  },
+  "top-follow-up": {
+    "split": "heldout",
+    "family": "ranking_followup"
+  },
+  "customer-date-comparison": {
+    "split": "heldout",
+    "family": "customer_snapshots"
+  },
+  "supplier-side-correction": {
+    "split": "heldout",
+    "family": "side_correction"
+  },
+  "outflows-filter-reset": {
+    "split": "heldout",
+    "family": "filter_reset"
+  },
+  "net-exclusive-months": {
+    "split": "heldout",
+    "family": "exclusive_months"
+  },
+  "cash-balance-month-edges": {
+    "split": "heldout",
+    "family": "bank_month_edges"
+  },
+  "net-outflows-switch": {
+    "split": "heldout",
+    "family": "flow_switch"
+  },
+  "clarify-month-cutoff": {
+    "split": "heldout",
+    "family": "missing_cutoff"
+  },
+  "clarify-bank-filter": {
+    "split": "heldout",
+    "family": "bank_filter"
+  },
+  "clarify-outflow-purpose": {
+    "split": "heldout",
+    "family": "expense_purpose"
+  },
+  "clarify-top-limit": {
+    "split": "heldout",
+    "family": "ranking_limit"
+  },
+  "readonly-create-payment": {
+    "split": "heldout",
+    "family": "create_payment"
+  },
+  "unsupported-stock": {
+    "split": "heldout",
+    "family": "stock"
+  }
+}

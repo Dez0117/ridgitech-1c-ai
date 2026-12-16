@@ -47,6 +47,18 @@ def parse_date(value):
     return date.fromisoformat(value) if "-" in value else date(*reversed([int(v) for v in value.split(".")]))
 
 
+def invalid_calendar_day(text):
+    """Проверить все явно заданные даты даже при сравнении периодов или раннем отказе модели."""
+    try:
+        for value in re.findall(rf"(?<![\w.])(?:{NUMERIC_DATE})(?!\w)", text):
+            parse_date(value)
+        for day, month, year in re.findall(rf"\b(\d{{1,2}})\s+{MONTH}\s+(20\d{{2}})\b", text.casefold()):
+            date(int(year), month_number(month), int(day))
+    except ValueError:
+        return True
+    return False
+
+
 def resolve_range(text, today, *, full_current_month):
     """Сохранить обе границы интервала до разбора одиночных дат и относительных периодов."""
     match = DATE_RANGE.search(text) or BARE_RANGE.search(text)

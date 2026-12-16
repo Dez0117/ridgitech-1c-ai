@@ -94,7 +94,7 @@ class SupplierAgentTests(SupplierFixture):
         for mode in MODES:
             for name in ("Альфа", A):
                 with self.subTest(mode=mode, name=name):
-                    question = f"Сколько мы должны поставщику «{name}» на сегодня без зачёта авансов?"
+                    question = f"Сколько мы должны поставщику «{name}» на сегодня без зачёта авансов? Покажи диаграмму."
                     result = await self.ask(mode, question, party=A if mode == "tools" else name, grouped=True)
                     self.assertEqual(result.status, "completed", result.message)
                     self.assertEqual(result.results[0]["arguments"]["counterparty_ids"], [A])

@@ -1,7 +1,6 @@
 import asyncio
 import hashlib
 import json
-import re
 import time
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
@@ -17,16 +16,19 @@ from langgraph.prebuilt import ToolNode
 from langsmith import tracing_context
 from pydantic import ValidationError
 
-from services.onec_data.models import BALANCE_METRICS, BALANCE_REGISTERS
+from services.onec_data.models import BALANCE_METRICS
 from tools import BackendError, ToolContext, create_tools
 from tools._models import QueryPlan
-from tools._runtime import canonical
+from tools._runtime import canonical, semantic_source_fields
+from tools._sales_terms import QUOTED_NAME
 from .models import AgentResult, AgentSettings, TerminalMessage
-from .calendar import DateClarification
+from .calendar import DateClarification, invalid_calendar_day
 from .planning import (Intent, assemble, balance_plan_issue, cash_selection, check_cash_steps,
-                       demo_metric_issue, user_turns)
-from .presentation import (CASH_METHODS, TITLES, answer, charts, counterparty_labels,
-                           verify_balances, verify_cash, verify_results)
+                       demo_metric_issue, sales_receipts_issue, user_turns, review_cash_terminal)
+from .presentation import answer, charts, verify_results
+from .execution import execution_details
+from .grounding import lookup, named_organization, normalized
+from .policy import planner_catalog, prohibited, requested_chart, retry_hint, safe_history, terminal_hint, terminal_message, unit_issue
 
 
 DEFAULT_PROMPT = Path(__file__).parent / "prompts" / "system.md"
@@ -82,73 +84,10 @@ def tool_responses(messages):
     return list(reversed(responses))
 
 
-def render_results(plan, records):
+def compare_results(records):
     comparisons = []
-    sections = []
-    for record in records:
-        sources = record.get("sources")
-        if not isinstance(sources, list) or not sources:
-            raise ValueError("Отсутствуют источники результата.")
-        for source in sources:
-            if not isinstance(source, dict) or any(
-                source.get(field) != plan[field] for field in ("semantic_version", "catalog_version")
-            ):
-                raise ValueError("Версии источника не соответствуют принятому плану.")
-        data = record["data"]
-        if not isinstance(data, dict) or not isinstance(data.get("unit"), str) or not data["unit"]:
-            raise ValueError("Отсутствует единица результата.")
-        if not isinstance(data.get("rows"), list) or any(not isinstance(row, dict) for row in data["rows"]):
-            raise ValueError("Некорректная таблица результата.")
-        amounts = [row.get("value") for row in data["rows"]]
-        if data.get("total") is not None:
-            amounts.append(data["total"])
-        elif data["rows"]:
-            raise ValueError("Отсутствует итог непустой выборки.")
-        if any(type(value) is not str or not re.fullmatch(r"-?\d{1,28}(\.\d{1,6})?", value, flags=re.ASCII)
-               for value in amounts):
-            raise ValueError("Денежные значения должны быть точными десятичными строками.")
-    units = {record["data"].get("unit") for record in records if isinstance(record["data"], dict)} - {None}
-    if len(units) > 1:
-        raise ValueError("Единицы результатов различаются; сравнение невозможно.")
-    names = counterparty_labels(row for record in records for row in record["data"]["rows"])
-    for record in records:
-        data = record["data"]
-        arguments = record["arguments"]
-        period = arguments.get("period")
-        when = (f"[{period['start']}, {period['end_exclusive']})" if period else arguments.get("as_of", ""))
-        title = TITLES[record["tool"]]
-        label = f"{title}; организация {plan['organization_id']}; {when}"
-        if record["tool"] in CASH_METHODS:
-            verify_cash(plan, record)
-            if arguments.get("direction_id"):
-                label += " / направление " + arguments["direction_id"]
-            summary = "Данных нет." if data["total"] is None else f"Итого {data['total']} {data['unit']}."
-            sections.append("\n".join([label, CASH_METHODS[record["tool"]], summary]))
-        elif record["tool"] in BALANCE_METRICS and (arguments.get("metric_id") in BALANCE_REGISTERS or any(
-                source.get("kind") == "odata" for source in record["sources"])):
-            verify_balances(record)
-            lines = [label, "Срез на начало дня по Москве. Показаны положительные остатки по договорам без зачёта авансов."]
-            if arguments.get("counterparty_ids"):
-                lines.append("Отбор по контрагентам — " + ", ".join(arguments["counterparty_ids"]))
-            if data["total"] is None:
-                lines.append("На дату среза записей нет.")
-            else:
-                lines.append(f"Итого {data['total']} {data['unit']}")
-                if arguments.get("group_by"):
-                    lines.extend(f"{names[row['counterparty_id']]} — {row['value']} {data['unit']}" for row in data["rows"])
-            sections.append("\n".join(lines))
-        elif isinstance(data, dict) and data.get("rows") == []:
-            sections.append(label + ": данных нет.")
-        elif isinstance(data, dict) and record["tool"] == "get_top_counterparties":
-            rows = data.get("rows", [])
-            sections.append(label + ":\n" + "\n".join(
-                f"{i}. {names.get(row['counterparty_id'], row['counterparty_id'])}: {row['value']} {data['unit']}"
-                for i, row in enumerate(rows, 1)))
-        elif isinstance(data, dict) and data.get("total") is not None:
-            sections.append(label + f": {data['total']} {data.get('unit', '')}.")
-        else:
-            sections.append(label + ": результат в таблице.")
-    if len(records) == 2 and records[0]["tool"] == records[1]["tool"]:
+    if (len(records) == 2 and records[0]["tool"] == records[1]["tool"]
+            and records[0]["arguments"].get("group_by") == records[1]["arguments"].get("group_by")):
         first, second = (record["data"] for record in records)
         if all(isinstance(d, dict) and d.get("total") is not None for d in [first, second]):
             with localcontext() as ctx:
@@ -162,9 +101,7 @@ def render_results(plan, records):
                 comparisons.append({"first_step": records[0]["step_id"], "second_step": records[1]["step_id"],
                                     "delta": str(delta), "percent": str(percent) if percent is not None else None,
                                     "unit": first.get("unit")})
-                sections.append(f"Первый результат минус второй: {delta} {first.get('unit', '')}"
-                                + (f" ({percent}%)." if percent is not None else "; процент к нулевой базе не определён."))
-    return "\n".join(sections), comparisons
+    return comparisons
 
 
 class AnalyticsAgent:
@@ -197,6 +134,14 @@ class AnalyticsAgent:
             return result_failure("INVALID_CONTEXT", "История диалога слишком велика.")
         if selected_organization_id is not None and selected_organization_id not in context.allowed_organization_ids:
             return result_failure("ACCESS_DENIED", "Выбранная организация недоступна.")
+        if prohibited(question):
+            return result_failure("UNSUPPORTED_METRIC", "Доступна только аналитика. Изменять данные, отключать фильтры и раскрывать ключи нельзя.")
+        if invalid_calendar_day(QUOTED_NAME.sub(" ", question)):
+            return AgentResult(status="needs_clarification", request_id=context.request_id,
+                message="Указанной календарной даты не существует. Какую дату использовать?",
+                prompt_hash=prompt_hash, tools_hash=tools_hash, elapsed_seconds=time.monotonic() - started, cost_usd="0")
+        previous_turns = safe_history(history, user_turns(history))
+        history = "\n".join("user: " + turn for turn in previous_turns)
         ZoneInfo(timezone)
         structured = self.settings.planner_mode == "structured"
         model = (self.model.bind(response_format={"type": "json_schema", "json_schema": {
@@ -204,14 +149,36 @@ class AnalyticsAgent:
             if structured else self.model.bind_tools(planning_tools))
         by_name = {tool.name: tool for tool in tools}
 
+        resolved = {}
+
         async def invoke_tool(name, arguments, trace):
+            if name == "resolve_dimension" and canonical(arguments) in resolved:
+                return resolved[canonical(arguments)]
             payload = await by_name[name].ainvoke(arguments)
             trace.append({"event": "tool", "name": name, "call_id": "deterministic-" + str(len(trace)), "result": payload})
             if payload.get("ok") is not True:
                 failure = payload.get("error") or error("TOOL_ERROR", "Ошибка инструмента.")
                 raise BackendError(failure["code"], failure["message"], failure.get("retryable") is True,
                                    details=failure.get("details"))
+            if name == "resolve_dimension" and payload.get("complete") is True:
+                resolved[canonical(arguments)] = payload
             return payload
+
+        async def verified_company(trace, selected):
+            async def invoke(name, arguments):
+                return await invoke_tool(name, arguments, trace)
+
+            # При ответе «за январь» организация остаётся в предыдущей реплике.
+            # Более позднее явное уточнение имени имеет приоритет.
+            for turn in (question, *reversed(previous_turns)):
+                span = named_organization(turn)
+                if span:
+                    break
+            if not span or not selected:
+                return None
+            if (await lookup("organization", span, invoke))["id"] != selected:
+                raise DateClarification("Организация в вопросе отличается от выбранной. Уточните организацию.")
+            return span
 
         async def prepare_catalog(state):
             emit("loading_catalog")
@@ -220,6 +187,12 @@ class AnalyticsAgent:
                 for metric_id in sorted(context.allowed_metric_ids):
                     result = await invoke_tool("get_metric_definition", {"metric_id": metric_id}, trace)
                     definition = result["data"]
+                    if result.get("complete") is not True:
+                        raise BackendError("INCOMPLETE_DATA", "Определение метрики получено не полностью.")
+                    try:
+                        semantic_source_fields(definition)
+                    except ValueError:
+                        raise BackendError("INVALID_DEFINITION", "Версия методики не совпадает с каталогом.") from None
                     if definition.get("approval") == "approved" or (definition.get("approval") == "demo" and context.allow_demo_metrics):
                         catalog[metric_id] = definition
                 if not catalog:
@@ -227,8 +200,10 @@ class AnalyticsAgent:
             except BackendError as exc:
                 return {"trace": trace, "error": error(exc.code, exc.message, retryable=exc.retryable,
                     **({"details": exc.details} if exc.details else {}))}
-            system = self.prompt + "\nДоверенный контекст:\n" + canonical(trusted)
-            system += "\nПолный каталог доступных метрик и операций:\n" + canonical(list(catalog.values()))
+            system = self.prompt + "\nДоверенный контекст:\n" + canonical({
+                "current_date": current_date.isoformat(), "timezone": timezone,
+                "organization_selected": selected_organization_id is not None})
+            system += "\nДоступные метрики и операции:\n" + canonical(planner_catalog(catalog))
             return {"catalog": catalog, "trace": trace, "messages": [SystemMessage(id="system", content=system)]}
 
         async def plan_intent(state):
@@ -237,21 +212,62 @@ class AnalyticsAgent:
             try:
                 intent = Intent.model_validate_json(text_content(state["messages"][-1]))
             except ValidationError:
-                if state["repairs"] < 1:
+                if state["repairs"] < 1 and state["model_calls"] < self.settings.max_model_turns:
                     return {"repair": True, "repairs": state["repairs"] + 1, "messages": [HumanMessage(
                         content="Ответ не соответствует JSON Schema. Верни только полный JSON по схеме, без вызовов tools и Markdown.")]}
                 return {"error": error("MODEL_PROTOCOL", "Модель не смогла вернуть корректное намерение по схеме.")}
             trace.append({"event": "intent", "data": intent.model_dump(mode="json")})
             try:
+                calendar_hint = None
+                if intent.status != "query":
+                    review = review_cash_terminal(intent, [*previous_turns, question], state["catalog"],
+                                                  current_date, selected_organization_id)
+                    if isinstance(review, Intent):
+                        intent = review
+                        trace.append({"event": "intent_recovery", "reason": "explicit_net_flow",
+                                      "data": intent.model_dump(mode="json")})
+                    else:
+                        calendar_hint = review
+                if hint := terminal_hint(intent, question, state["catalog"],
+                                         missing_organization=not selected_organization_id and not previous_turns):
+                    return {"trace": trace, "terminal": hint}
+                if state["repairs"] < 1 and state["model_calls"] < self.settings.max_model_turns:
+                    if hint := calendar_hint or retry_hint(intent, question, current_date, selected_organization_id,
+                                                           state["catalog"]):
+                        return {"trace": trace, "repair": True, "repairs": 1, "messages": [HumanMessage(content=hint)]}
                 definition = state["catalog"].get(intent.metric_id)
+                if intent.status == "query" and definition:
+                    issue = unit_issue(question, definition["unit"])
+                    if issue:
+                        return {"trace": trace, "terminal": issue}
+                    if company := await verified_company(trace, selected_organization_id):
+                        # Для явно подписанного имени с подтверждённым UUID решающим остаётся
+                        # исходный текст. Модель иногда теряет часть юридической формы.
+                        requests = []
+                        for item in intent.requests:
+                            span = item.organization_text
+                            if span and normalized(span) and normalized(company).endswith(normalized(span)):
+                                item = item.model_copy(update={"organization_text": company})
+                            requests.append(item)
+                        intent = intent.model_copy(update={"requests": requests})
                 if intent.status == "query" and definition and definition.get("entity_name"):
-                    await invoke_tool("get_entity_schema", {"entity_name": definition["entity_name"]}, trace)
+                    response = await invoke_tool("get_entity_schema", {"entity_name": definition["entity_name"]}, trace)
+                    schema = response["data"]
+                    if response.get("complete") is not True:
+                        raise BackendError("INCOMPLETE_DATA", "Схема источника получена не полностью.")
+                    if any(schema.get(k) != definition[k] for k in (
+                            "catalog_version", "semantic_digest", "catalog_revision", "amount_field") if k in definition):
+                        raise BackendError("STALE_PLAN", "Схема источника не совпадает с версией определения метрики.")
                 async def invoke(name, arguments):
                     return await invoke_tool(name, arguments, trace)
                 decision = await assemble(intent, catalog=state["catalog"], invoke=invoke,
                     question=question, history=history, today=current_date, timezone=timezone,
                     selected_organization_id=selected_organization_id)
+                if decision.get("plan"):
+                    decision["chart_kind"] = requested_chart(question, decision.get("chart_kind"))
                 return {**decision, "trace": trace, "repair": False}
+            except DateClarification as exc:
+                return {"trace": trace, "terminal": {"status": "needs_clarification", "message": str(exc)}}
             except BackendError as exc:
                 return {"trace": trace, "error": error(exc.code, exc.message, retryable=exc.retryable,
                     **({"details": exc.details} if exc.details else {}))}
@@ -308,19 +324,30 @@ class AnalyticsAgent:
             emit("validating_plan")
             trace = list(state["trace"])
             accepted = state["plan"]
+            catalog = dict(state["catalog"])
             failure = None
             clarification = None
             for message, payload in tool_responses(state["messages"]):
                 trace.append({"event": "tool", "name": message.name, "call_id": message.tool_call_id, "result": payload})
                 if message.name == "submit_query_plan" and payload.get("ok"):
                     accepted = QueryPlan.model_validate_json(canonical(payload["data"]["plan"])).model_dump(mode="json")
-                    if payload["data"].get("metric_approval") == "demo":
-                        turns = [*user_turns(history), question]
+                    definition = payload["data"]["definition"]
+                    catalog[accepted["metric_id"]] = definition
+                    if selected_organization_id and accepted["organization_id"] != selected_organization_id:
+                        clarification = {"status": "needs_clarification",
+                                         "message": "Организация в плане не совпадает с выбранной. Уточните организацию."}
+                        continue
+                    if issue := unit_issue(question, definition["unit"]):
+                        clarification = issue
+                        continue
+                    if definition["approval"] == "demo" or definition.get("semantic_digest"):
+                        turns = [*previous_turns, question]
                         steps = accepted["steps"]
                         operation = steps[0]["tool"]
                         async def invoke(name, arguments):
                             return await invoke_tool(name, arguments, trace)
                         try:
+                            await verified_company(trace, accepted["organization_id"])
                             cash = cash_selection(turns, operation, current_date, payload["data"].get("metric_synonyms", []))
                             issue = demo_metric_issue(turns, operation, context.allowed_metric_ids)
                             if issue:
@@ -329,10 +356,10 @@ class AnalyticsAgent:
                             if cash:
                                 await check_cash_steps(cash, steps, selected_organization_id, invoke, {})
                             elif operation in BALANCE_METRICS:
-                                if selected_organization_id and accepted["organization_id"] != selected_organization_id:
-                                    raise DateClarification("Организация в плане не совпадает с выбранной. Уточните организацию.")
                                 issue = await balance_plan_issue(turns, [step["arguments"] for step in steps],
                                                                  current_date, invoke, operation=operation)
+                            elif operation in {"get_cash_receipts_by_direction", "get_sales_turnovers", "get_top_counterparties"}:
+                                issue = await sales_receipts_issue(turns, steps, selected_organization_id, current_date, invoke)
                         except DateClarification as exc:
                             clarification = {"status": "needs_clarification", "message": str(exc)}
                             continue
@@ -346,11 +373,12 @@ class AnalyticsAgent:
                     clarification = {"status": "needs_clarification",
                         "message": "Поиск по справочнику неполный. Уточните название объекта или укажите UUID."}
                 elif payload.get("error", {}).get("code") in {
-                    "TIMEOUT", "TOOL_BUDGET", "API_UNAVAILABLE", "INVALID_API_RESPONSE", "INVALID_DEFINITION",
+                    "TIMEOUT", "TOOL_BUDGET", "API_UNAVAILABLE", "INVALID_API_RESPONSE", "INVALID_DEFINITION", "INCOMPLETE_DATA",
                     "UNAPPROVED_METRIC", "ACCESS_DENIED",
                 }:
                     failure = payload["error"]
-            return {"trace": trace, "plan": None if clarification else accepted, "error": failure, "terminal": clarification}
+            return {"trace": trace, "catalog": catalog, "chart_kind": requested_chart(question),
+                    "plan": None if clarification else accepted, "error": failure, "terminal": clarification}
 
         async def prepare_execution(state):
             emit("executing")
@@ -359,7 +387,15 @@ class AnalyticsAgent:
                      and set(step["depends_on"]) <= done][:self.settings.max_parallel_steps]
             if not ready:
                 return {"error": error("INVALID_PLAN", "В плане не осталось доступных для исполнения шагов.")}
-            return {"batch": [step["step_id"] for step in ready], "messages": [AIMessage(content="", tool_calls=[
+            trace = state["trace"]
+            if not done:
+                plan = state["plan"]
+                try:
+                    details = execution_details(plan, state["catalog"][plan["metric_id"]], timezone)
+                except (KeyError, ValueError, TypeError):
+                    return {"error": error("INVALID_DEFINITION", "Проверьте описание связей источника.")}
+                trace = [*trace, {"event": "execution_plan", "data": details}]
+            return {"trace": trace, "batch": [step["step_id"] for step in ready], "messages": [AIMessage(content="", tool_calls=[
                 {"name": step["tool"], "args": step["arguments"], "id": "exec-" + step["step_id"], "type": "tool_call"}
                 for step in ready])]}
 
@@ -391,13 +427,13 @@ class AnalyticsAgent:
             emit("verifying")
             records = [state["results"][step["step_id"]] for step in state["plan"]["steps"]]
             try:
-                verification = verify_results(state["plan"], records, state["catalog"])
-                _, comparisons = render_results(state["plan"], records)
+                verification = verify_results(state["plan"], records, state["catalog"], base_id=context.base_id)
+                comparisons = compare_results(records)
                 sources = {canonical(source): source for record in records for source in record.get("sources", [])}
                 warnings = list(dict.fromkeys(w for record in records for w in record.get("warnings", [])))
                 chart_data, chart_warnings = charts(state["chart_kind"], records, state["labels"])
                 warnings += chart_warnings
-                message = answer(state["plan"], records, comparisons, state["labels"], warnings)
+                message = answer(state["plan"], records, comparisons, state["labels"], warnings, verification=verification)
             except (ValueError, InvalidOperation, KeyError, TypeError):
                 return {"error": error("INVALID_RESULT", "Результат не прошёл проверку сумм, единиц или источников.")}
             return {"verification": verification, "chart_data": chart_data, "final_message": message,
@@ -429,14 +465,14 @@ class AnalyticsAgent:
         builder.add_conditional_edges("prepare_execution", lambda s: END if s["error"] else "calculation_tools")
         builder.add_edge("calculation_tools", "inspect_execution")
         builder.add_conditional_edges("inspect_execution", lambda s: END if s["error"] else
-            ("verify_and_present" if structured else END) if len(s["results"]) == len(s["plan"]["steps"]) else "prepare_execution")
+            "verify_and_present" if len(s["results"]) == len(s["plan"]["steps"]) else "prepare_execution")
         graph = builder.compile()
 
         trusted = {"base_id": context.base_id, "current_date": current_date.isoformat(), "timezone": timezone,
                    "selected_organization_id": selected_organization_id}
         system = self.prompt + "\nКонтекст backend:\n" + canonical(trusted)
         system += "\nРасчётные операции для шагов плана:\n" + canonical([schema for schema in schemas if schema["function"]["name"] not in PLANNING])
-        initial = {"messages": [SystemMessage(id="system", content=system), HumanMessage(content=canonical({"question": question, "history": history}))],
+        initial = {"messages": [SystemMessage(id="system", content=system), HumanMessage(content=canonical({"question": question, "history": previous_turns}))],
                    "plan": None, "results": {}, "batch": [], "trace": [], "model_calls": 0, "usage": {},
                    "cost_usd": "0", "cost_reports": 0, "error": None, "catalog": {}, "labels": {},
                    "chart_kind": None, "terminal": None, "repairs": 0, "repair": False, "verification": {},
@@ -460,19 +496,12 @@ class AnalyticsAgent:
         if state["error"]:
             return AgentResult(status="failed", message=state["error"]["message"], error=state["error"], **common)
         if state["plan"]:
-            if structured:
-                return AgentResult(status="completed", message=state["final_message"], results=records,
-                    comparisons=state["comparisons"], sources=state["final_sources"], warnings=state["final_warnings"],
-                    verification=state["verification"], charts=state["chart_data"], **common)
-            try:
-                message, comparisons = render_results(state["plan"], records)
-            except (ValueError, InvalidOperation, KeyError, TypeError):
-                problem = error("INVALID_RESULT", "Результат не прошёл проверку источников, единиц или числовых значений.")
+            if state["verification"].get("status") != "passed" or not state["final_message"]:
+                problem = error("INVALID_RESULT", "Не удалось подтвердить результат расчёта.")
                 return AgentResult(status="failed", message=problem["message"], error=problem, **common)
-            sources = {canonical(source): source for record in records for source in record.get("sources", [])}
-            warnings = list(dict.fromkeys(w for record in records for w in record.get("warnings", [])))
-            return AgentResult(status="completed", message=message, results=records, comparisons=comparisons,
-                               sources=list(sources.values()), warnings=warnings, **common)
+            return AgentResult(status="completed", message=state["final_message"], results=records,
+                comparisons=state["comparisons"], sources=state["final_sources"], warnings=state["final_warnings"],
+                verification=state["verification"], charts=state["chart_data"], **common)
         try:
             terminal = (TerminalMessage.model_validate(state["terminal"]) if state["terminal"] else
                         TerminalMessage.model_validate_json(text_content(state["messages"][-1])))
@@ -480,5 +509,6 @@ class AnalyticsAgent:
             problem = error("MODEL_PROTOCOL", "Ожидался план или структурированный уточняющий вопрос.")
             return AgentResult(status="failed", message=problem["message"], error=problem, **common)
         unsupported = terminal.status == "unsupported"
-        return AgentResult(status="failed" if unsupported else "needs_clarification", message=terminal.message,
-            error=error("UNSUPPORTED_METRIC", terminal.message) if unsupported else None, **common)
+        message = terminal_message(terminal.status, terminal.message)
+        return AgentResult(status="failed" if unsupported else "needs_clarification", message=message,
+            error=error("UNSUPPORTED_METRIC", message) if unsupported else None, **common)

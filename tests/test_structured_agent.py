@@ -348,7 +348,7 @@ def test_top_comparison_labels_each_period_and_uses_full_turnovers():
 
 
 def test_top_labels_include_the_counterparty_when_comparing_filtered_periods():
-    result = run("Сравни топ-1 по продажам по направлению Разработка ПО за январь 2025 и январь 2024.",
+    result = run("Сравни топ-1 по продажам по направлению Разработка ПО за январь 2025 и январь 2024 на диаграмме.",
                  intent(operation="get_top_counterparties", metric="demo_sales", limit=1, chart="bar",
                         requests=[request()]))
     expected = Expected(status="completed", chart_type="bar")

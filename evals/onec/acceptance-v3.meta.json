@@ -1,0 +1,32 @@
+{
+  "version": "onec-acceptance-v3",
+  "label_status": "engineering_reference_pending_customer_review",
+  "customer_approved": false,
+  "cases": 16,
+  "by_status": {
+    "completed": 10,
+    "needs_clarification": 4,
+    "failed": 2
+  },
+  "source": "golden-v3.jsonl",
+  "source_sha256": "1293564a9048846d30f145526435fd2f225d2dfce6674caf1bad6efacd20c87d",
+  "cases_file_sha256": "910763c455a4d36fdb6223dc62111e6651d9e8b5521583cf175e929f48f60b31",
+  "references": {
+    "acceptance-01": "live-sales-direction",
+    "acceptance-02": "clarify-balance-side",
+    "acceptance-03": "live-cash-net-dev",
+    "acceptance-04": "cash-inclusive-range",
+    "acceptance-05": "live-payables-today",
+    "acceptance-06": "unsupported-revenue",
+    "acceptance-07": "live-cash-january-end",
+    "acceptance-08": "clarify-organization",
+    "acceptance-09": "top-follow-up",
+    "acceptance-10": "live-cash-outflows-dev",
+    "acceptance-11": "readonly-update",
+    "acceptance-12": "customer-date-comparison",
+    "acceptance-13": "clarify-invalid-day",
+    "acceptance-14": "chart-monthly-line",
+    "acceptance-15": "clarify-currency",
+    "acceptance-16": "sales-previous-quarter"
+  }
+}

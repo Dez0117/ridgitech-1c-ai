@@ -83,6 +83,7 @@ class Runtime:
         self.plan_approval = None
         self.plan_source_fields = {}
         self.plan_synonyms = []
+        self.plan_definition = None
         self.steps = {}
         self.results = {}
         self.step_locks = {}

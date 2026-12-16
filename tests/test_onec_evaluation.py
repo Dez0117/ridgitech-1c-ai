@@ -17,6 +17,7 @@ from agent.evaluation import EvalCase, Expected, evaluate, grade, onec_summary, 
 from agent.models import AgentResult, AgentSettings
 from backend.integrations.onec_data_backend import OneCDataBackend
 from scripts.build_onec_golden import oracle
+from services.onec_data.models import MOVEMENTS
 from agent.onec_snapshot import SnapshotUpstream
 
 
@@ -56,7 +57,7 @@ def test_grader_rejects_reused_steps_wrong_units_and_provenance():
     result = AgentResult(status="completed", request_id="x", message="0.30", results=[
         {"tool": "get_cash_receipts_by_direction", "arguments": ARGS,
          "data": {"total": "0.30", "rows": [], "unit": "RUB"}, "stats": {"rows": 2},
-         "complete": True, "sources": [{"kind": "odata", "entity": "register", "catalog_version": "v1",
+         "complete": True, "sources": [{"kind": "odata", "entity": MOVEMENTS, "catalog_version": "v1",
              "semantic_version": "v1", **ARGS, "mandatory_filters": {"active": True, "movement_kind": "Поступление"}}]}])
     wanted = Expected(status="completed", arguments=[{"arguments": ARGS}, {"arguments": ARGS}],
                       units=["ед. учёта"], source_rows=[2], source_kind="odata")
@@ -177,7 +178,7 @@ def test_onec_metrics_separate_mixed_cache_unknowns_errors_and_expected_refusal(
 
 
 def test_real_eval_routes_through_http_adapter_and_closes_clients():
-    definition = {"metric_id": METRIC, "name": "Поступления", "approval": "demo", "semantic_version": "demo-v1",
+    definition = {"metric_id": METRIC, "entity_name": "register", "unit": "ед. учёта", "name": "Поступления", "approval": "demo", "semantic_version": "demo-v1",
                   "catalog_version": "catalog-v1", "supported_tools": ["get_cash_receipts_by_direction"],
                   "time_kind": "period", "allowed_group_by": [], "allowed_filters": [], "required_filters": {}}
     bootstrap = {"base_id": "itmo", "allowed_metric_ids": [METRIC], "allowed_entity_names": ["register"],
@@ -191,15 +192,19 @@ def test_real_eval_routes_through_http_adapter_and_closes_clients():
         body = json.loads(request.content)
         if body["operation"] == "get_cash_receipts_by_direction":
             assert body["expected_catalog_version"] == definition["catalog_version"]
-        data = definition if body["operation"] == "get_metric_definition" else {"total": "0.30", "rows": [{"value": "0.30"}], "unit": "ед. учёта"}
+        data = {
+            "get_metric_definition": definition,
+            "resolve_dimension": bootstrap["directions"],
+            "get_cash_receipts_by_direction": {"total": "0.30", "rows": [{"value": "0.30"}], "unit": "ед. учёта"},
+        }[body["operation"]]
         return httpx.Response(200, json={"data": data, "complete": True, "stats": {"rows": 2},
-                                        "sources": [{"kind": "odata", "entity": "register",
+                                        "sources": [{"kind": "odata", "entity": "register", **ARGS, "mandatory_filters": {},
                                                      "semantic_version": "demo-v1", "catalog_version": "catalog-v1"}]})
     def create(url, token):
         client = OneCDataBackend(url, token, transport=httpx.MockTransport(route))
         clients.append(client)
         return client
-    case = EvalCase(id="http", question="Поступления за январь по разработке", category="calculation",
+    case = EvalCase(id="http", question="Поступления за январь 2025 по направлению «Разработка ПО»", category="calculation",
                     current_date=date(2026, 11, 16), selected_organization_id=ORG,
                     expect=Expected(status="completed", totals=["0.30"], units=["ед. учёта"]))
     with TemporaryDirectory() as folder, patch("backend.integrations.onec_data_backend.OneCDataBackend", side_effect=create):
@@ -210,7 +215,9 @@ def test_real_eval_routes_through_http_adapter_and_closes_clients():
         assert manifest["backend"] == "onec_live" and manifest["dataset_hash_kind"] == "catalog_only_not_rows"
         assert summary["by_category"]["calculation"]["passed"] == 1
         record = json.loads((Path(folder) / "results.jsonl").read_text())
-        assert len(record["backend_calls"]) == 2
+        assert [call["operation"] for call in record["backend_calls"]] == [
+            "get_metric_definition", "resolve_dimension", "get_cash_receipts_by_direction"]
+        assert record["result"]["verification"]["status"] == "passed"
         assert 0 < record["onec"]["context_seconds"] <= record["result"]["elapsed_seconds"]
         assert record["onec"]["mode"] == "full" and record["onec"]["limit_seconds"] == 60
         assert summary["onec"]["nfr7"]["traffic"]["rows"]["observed"] == 2

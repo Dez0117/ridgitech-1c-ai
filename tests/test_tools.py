@@ -36,6 +36,7 @@ def definition(metric_id):
         "payables": ["get_supplier_balances"],
     }
     return {"metric_id": metric_id, "approval": "approved", "semantic_version": "v1",
+            "unit": "RUB", "entity_name": "Sales",
             "catalog_version": "v1", "supported_tools": supported[metric_id],
             "time_kind": "as_of" if metric_id in {"balances", "payables", "money"} else "period",
             "allowed_group_by": ["direction"], "allowed_filters": ["posted", "currency"],
@@ -64,7 +65,7 @@ class FakeBackend:
         if operation == "search_metrics":
             return BackendResult(data=[{"metric_id": "sales"}, {"metric_id": "secret"}])
         if operation == "get_metric_definition":
-            return BackendResult(data=self.definitions[arguments["metric_id"]])
+            return BackendResult(data=self.definitions[arguments["metric_id"]], complete=True)
         if operation == "get_entity_schema":
             return BackendResult(data={"entity_name": arguments["entity_name"], "fields": {"amount": "Edm.Decimal"}})
         if operation == "resolve_dimension":
