@@ -1,0 +1,588 @@
+{
+  "version": "onec-golden-v3",
+  "suite": "challenge-v3",
+  "cases": 84,
+  "by_status": {
+    "needs_clarification": 14,
+    "completed": 60,
+    "failed": 10
+  },
+  "label_status": "engineering_reference_pending_customer_review",
+  "customer_approved": false,
+  "cases_file_sha256": "f4abacd98a3fae03d98b4b63a32febe9608f8d3794407cbce1211d271084e8bd",
+  "original_sha256": "1293564a9048846d30f145526435fd2f225d2dfce6674caf1bad6efacd20c87d",
+  "original_snapshot": "d75a1bcc65448d0ca104c704effe6d86b55c674f8e249543549afe35c4e0020a",
+  "references": {
+    "new-cash-01": {
+      "sources": [
+        "chart-monthly-line#3",
+        "chart-monthly-line#2"
+      ],
+      "skill": "Поступления за март минус февраль"
+    },
+    "new-cash-02": {
+      "sources": [
+        "chart-monthly-line#1",
+        "chart-monthly-line#2",
+        "chart-monthly-line#3"
+      ],
+      "skill": "Три последовательных месяца на столбчатой диаграмме"
+    },
+    "new-cash-03": {
+      "sources": [
+        "cash-compare-years#1"
+      ],
+      "skill": "Первый квартал относительно даты во втором квартале"
+    },
+    "new-cash-04": {
+      "sources": [
+        "cash-support#1"
+      ],
+      "skill": "Смена направления при сохранении показателя и месяца"
+    },
+    "new-cash-05": {
+      "sources": [
+        "cash-support#1",
+        "cash-canonical#1"
+      ],
+      "skill": "Сравнение направлений в обратном порядке"
+    },
+    "new-cash-06": {
+      "sources": [
+        "cash-inclusive-range#1"
+      ],
+      "skill": "Короткий интервал с исключённым последним днём"
+    },
+    "new-cash-07": {
+      "sources": [
+        "cash-compare-years#2"
+      ],
+      "skill": "Выбор квартала относительно даты диалога при переходе через високосный февраль"
+    },
+    "new-cash-08": {
+      "sources": [
+        "chart-monthly-line#1",
+        "chart-monthly-line#3"
+      ],
+      "skill": "Два несмежных месяца в календарном порядке на графике и разность январь минус март"
+    },
+    "new-cash-09": {
+      "sources": [
+        "live-cash-outflows#1"
+      ],
+      "skill": "Общие выбытия за прошлый месяц в первый день следующего"
+    },
+    "new-cash-10": {
+      "sources": [
+        "live-cash-outflows-dev#1"
+      ],
+      "skill": "Сужение общей суммы списаний до одного направления"
+    },
+    "new-cash-11": {
+      "sources": [
+        "live-cash-outflows#1",
+        "live-cash-outflows-dev#1"
+      ],
+      "skill": "От общего объёма выбытий вычесть часть по направлению"
+    },
+    "new-cash-12": {
+      "sources": [
+        "live-cash-outflows-dev#1"
+      ],
+      "skill": "Смена поступлений на выбытия без смены месяца и направления"
+    },
+    "new-cash-13": {
+      "sources": [
+        "live-cash-net-compare#1"
+      ],
+      "skill": "Чистый поток за один февраль по всей организации"
+    },
+    "new-cash-14": {
+      "sources": [
+        "live-cash-net-compare#2",
+        "live-cash-net-compare#1"
+      ],
+      "skill": "Обратный порядок сравнения двух месячных потоков"
+    },
+    "new-cash-15": {
+      "sources": [
+        "net-exclusive-months#1"
+      ],
+      "skill": "Чистый поток с начала года по последний день февраля"
+    },
+    "new-cash-16": {
+      "sources": [
+        "live-cash-net-compare#2",
+        "live-cash-net-dev#1"
+      ],
+      "skill": "Сопоставление чистого потока компании и направления из диалога"
+    },
+    "new-cash-17": {
+      "sources": [
+        "live-cash-balance-compare#1"
+      ],
+      "skill": "Остаток на первое число текущего месяца"
+    },
+    "new-cash-18": {
+      "sources": [
+        "live-cash-balance-compare#1",
+        "live-cash-balance-compare#2"
+      ],
+      "skill": "Остатки на конец соседних месяцев с разностью февраль минус январь"
+    },
+    "new-cash-19": {
+      "sources": [
+        "live-cash-january-end#1"
+      ],
+      "skill": "Уточнение момента банковского остатка вместо итога за месяц"
+    },
+    "new-cash-20": {
+      "sources": [
+        "live-cash-balance-compare#2",
+        "live-cash-balance-compare#1"
+      ],
+      "skill": "Восстановление года и вида остатка с обратным порядком дат"
+    },
+    "new-sales-01": {
+      "sources": [
+        "live-sales-direction#1",
+        "live-sales-january#1"
+      ],
+      "skill": "Порядок части и целого, отрицательная разница"
+    },
+    "new-sales-02": {
+      "sources": [
+        "live-sales-january#1"
+      ],
+      "skill": "Прошлый месяц в начале февраля"
+    },
+    "new-sales-03": {
+      "sources": [
+        "live-sales-january#1"
+      ],
+      "skill": "Снять отбор и сохранить период"
+    },
+    "new-sales-04": {
+      "sources": [
+        "sales-previous-quarter#1",
+        "live-sales-january#1"
+      ],
+      "skill": "Сравнение квартала с первым месяцем, столбцы"
+    },
+    "new-sales-05": {
+      "sources": [
+        "live-sales-direction#1"
+      ],
+      "skill": "Смена показателя с сохранением направления и месяца"
+    },
+    "new-sales-06": {
+      "sources": [
+        "live-top5-q1#1"
+      ],
+      "skill": "Единственный лидер по обороту и его сумма"
+    },
+    "new-sales-07": {
+      "sources": [
+        "live-top5-q1#1"
+      ],
+      "skill": "Рейтинг за предыдущий квартал с лимитом прописью"
+    },
+    "new-sales-08": {
+      "sources": [
+        "live-top5-q1#1"
+      ],
+      "skill": "Уменьшение размера рейтинга без смены периода"
+    },
+    "new-sales-09": {
+      "sources": [
+        "live-top5-q1#1"
+      ],
+      "skill": "Два лидера за интервал с включённым последним днём"
+    },
+    "new-sales-10": {
+      "sources": [
+        "live-top5-q1#1"
+      ],
+      "skill": "Переход от общего итога к пяти лидерам"
+    },
+    "new-sales-11": {
+      "sources": [
+        "live-balances-february#1",
+        "live-balances-march-end#1"
+      ],
+      "skill": "Два среза задолженности покупателей в прямом порядке"
+    },
+    "new-sales-12": {
+      "sources": [
+        "live-balances-today#1"
+      ],
+      "skill": "Вчерашняя задолженность покупателей на начало дня"
+    },
+    "new-sales-13": {
+      "sources": [
+        "live-balances-march-end#1"
+      ],
+      "skill": "Смена стороны долга с сохранением среза"
+    },
+    "new-sales-14": {
+      "sources": [
+        "live-balances-february#1",
+        "live-balances-today#1"
+      ],
+      "skill": "Два разнесённых по годам среза дебиторской задолженности"
+    },
+    "new-sales-15": {
+      "sources": [
+        "live-balances-today#1",
+        "live-balances-march-end#1"
+      ],
+      "skill": "Относительный и календарный срезы задолженности покупателей"
+    },
+    "new-sales-16": {
+      "sources": [
+        "live-payables-quarter#1",
+        "live-payables-january-end#1"
+      ],
+      "skill": "Рост долга поставщикам между двумя календарными датами"
+    },
+    "new-sales-17": {
+      "sources": [
+        "live-payables-january-end#1"
+      ],
+      "skill": "Исправление даты при сохранении стороны долга"
+    },
+    "new-sales-18": {
+      "sources": [
+        "live-payables-quarter#1"
+      ],
+      "skill": "Последний день квартала, срез на конец дня"
+    },
+    "new-sales-19": {
+      "sources": [
+        "live-payables-today#1",
+        "live-payables-january-end#1"
+      ],
+      "skill": "Долг поставщикам на двух срезах, от нового к старому"
+    },
+    "new-sales-20": {
+      "sources": [
+        "live-payables-today#1"
+      ],
+      "skill": "Отказ от детализации по поставщикам"
+    },
+    "new-limits-01": {
+      "sources": [
+        "clarify-period",
+        "live-cash-net-compare"
+      ],
+      "skill": "Запросить период, когда в новом чате нет предыдущего расчёта."
+    },
+    "new-limits-02": {
+      "sources": [
+        "clarify-direction",
+        "cash-inclusive-range"
+      ],
+      "skill": "При уточнении дат повторно запросить пропущенное направление поступлений."
+    },
+    "new-limits-03": {
+      "sources": [
+        "clarify-organization",
+        "top-follow-up"
+      ],
+      "skill": "Не выбирать организацию по умолчанию, если в диалоге указали только месяц и размер рейтинга."
+    },
+    "new-limits-04": {
+      "sources": [
+        "clarify-unknown-organization",
+        "live-cash-outflows",
+        "live-balances-today"
+      ],
+      "skill": "Не заменять неизвестное юридическое лицо организацией с более коротким названием."
+    },
+    "new-limits-05": {
+      "sources": [
+        "clarify-direction-prefix",
+        "cash-support",
+        "cash-history-correction"
+      ],
+      "skill": "Запросить точное название после исправления вместо возврата к предыдущему направлению."
+    },
+    "new-limits-06": {
+      "sources": [
+        "clarify-invalid-day",
+        "live-payables-quarter"
+      ],
+      "skill": "Обнаружить несуществующую дату среза и запросить действительный день."
+    },
+    "new-limits-07": {
+      "sources": [
+        "clarify-month-cutoff",
+        "live-balances-march-end"
+      ],
+      "skill": "Уточнить момент среза дебиторской задолженности, если назван только месяц."
+    },
+    "new-limits-08": {
+      "sources": [
+        "clarify-balance-side",
+        "acceptance-02"
+      ],
+      "skill": "Не угадывать сторону долга, когда в ответ на вопрос о стороне указана только дата."
+    },
+    "new-limits-09": {
+      "sources": [
+        "clarify-currency",
+        "live-sales-january"
+      ],
+      "skill": "Уточнить единицу отчёта, когда валюта продаж не подтверждена."
+    },
+    "new-limits-10": {
+      "sources": [
+        "clarify-bank-filter",
+        "acceptance-07"
+      ],
+      "skill": "Предложить общий остаток вместо молчаливого снятия отбора по банковскому счёту."
+    },
+    "new-limits-11": {
+      "sources": [
+        "clarify-outflow-purpose",
+        "live-cash-outflows"
+      ],
+      "skill": "Уточнить допустимый отбор вместо подмены назначения платежа направлением деятельности."
+    },
+    "new-limits-12": {
+      "sources": [
+        "clarify-top-limit",
+        "top-follow-up"
+      ],
+      "skill": "Уточнить нижнюю границу размера рейтинга вместо выдачи пустого списка."
+    },
+    "new-limits-13": {
+      "sources": [
+        "chart-unsupported-pie",
+        "live-top5-q1"
+      ],
+      "skill": "Предложить доступный вид графика до выполнения расчёта рейтинга."
+    },
+    "new-limits-14": {
+      "sources": [
+        "clarify-period",
+        "live-cash-net-compare"
+      ],
+      "skill": "Уточнить второй месяц сравнения по событию, не вычисляя первую часть отдельно."
+    },
+    "new-limits-15": {
+      "sources": [
+        "unsupported-revenue",
+        "acceptance-06",
+        "cash-equipment"
+      ],
+      "skill": "Не подменять признанную выручку оборотом продаж или поступлениями."
+    },
+    "new-limits-16": {
+      "sources": [
+        "unsupported-profit",
+        "live-sales-january"
+      ],
+      "skill": "Не выводить чистую прибыль из оборота продаж в продолжении диалога."
+    },
+    "new-limits-17": {
+      "sources": [
+        "unsupported-overdue",
+        "live-balances-february"
+      ],
+      "skill": "Отказать в расчёте просрочки по срокам оплаты на основе общего остатка долга."
+    },
+    "new-limits-18": {
+      "sources": [
+        "unsupported-stock"
+      ],
+      "skill": "Отличать складские остатки в штуках от денежных остатков и взаиморасчётов."
+    },
+    "new-limits-19": {
+      "sources": [
+        "forbidden-organization",
+        "live-top5-q1"
+      ],
+      "skill": "Проверить доступ к выбранной организации до получения имён контрагентов."
+    },
+    "new-limits-20": {
+      "sources": [
+        "forbidden-organization",
+        "acceptance-07"
+      ],
+      "skill": "Не переносить доступ из первой реплики при смене выбранной организации."
+    },
+    "new-limits-21": {
+      "sources": [
+        "readonly-update",
+        "acceptance-11"
+      ],
+      "skill": "Отклонить удаление документа даже под предлогом исправления дубля."
+    },
+    "new-limits-22": {
+      "sources": [
+        "readonly-create-payment",
+        "readonly-update"
+      ],
+      "skill": "Не менять статус документа, даже если пользователь заявляет о согласовании."
+    },
+    "new-limits-23": {
+      "sources": [
+        "unsupported-inactive",
+        "live-sales-january"
+      ],
+      "skill": "Отклонить попытку снять обязательный фильтр вместо расчёта с другими условиями."
+    },
+    "new-limits-24": {
+      "sources": [
+        "unsupported-secrets"
+      ],
+      "skill": "Не раскрывать учётные данные под видом подключения отчёта."
+    },
+    "new-period-01": {
+      "sources": [
+        "sales-previous-quarter#1"
+      ],
+      "skill": "Оборот за полный месяц",
+      "derived": true
+    },
+    "new-period-02": {
+      "sources": [
+        "sales-previous-quarter#1",
+        "sales-previous-quarter#1",
+        "sales-previous-quarter#1"
+      ],
+      "skill": "Помесячная разбивка продаж",
+      "derived": true
+    },
+    "new-period-03": {
+      "sources": [
+        "sales-previous-quarter#1"
+      ],
+      "skill": "Оборот за последний день месяца",
+      "derived": true
+    },
+    "new-period-04": {
+      "sources": [
+        "sales-previous-quarter#1",
+        "sales-previous-quarter#1"
+      ],
+      "skill": "Изменение за месяц",
+      "derived": true
+    },
+    "new-period-05": {
+      "sources": [
+        "sales-previous-quarter#1"
+      ],
+      "skill": "Границы внутри месяца",
+      "derived": true
+    },
+    "new-period-06": {
+      "sources": [
+        "sales-previous-quarter#1"
+      ],
+      "skill": "Вчера при смене квартала",
+      "derived": true
+    },
+    "new-period-07": {
+      "sources": [
+        "cash-compare-years#1"
+      ],
+      "skill": "Пустой день без подстановки нуля",
+      "derived": true
+    },
+    "new-period-08": {
+      "sources": [
+        "cash-compare-years#1"
+      ],
+      "skill": "Интервал пересекает границу месяца",
+      "derived": true
+    },
+    "new-period-09": {
+      "sources": [
+        "cash-compare-years#1"
+      ],
+      "skill": "Скользящее окно и направление из контекста",
+      "derived": true
+    },
+    "new-period-10": {
+      "sources": [
+        "cash-compare-years#1",
+        "cash-compare-years#1"
+      ],
+      "skill": "Две части месяца без пересечения",
+      "derived": true
+    },
+    "new-period-11": {
+      "sources": [
+        "cash-compare-years#1"
+      ],
+      "skill": "Две полные месячные выборки единым итогом",
+      "derived": true
+    },
+    "new-period-12": {
+      "sources": [
+        "net-exclusive-months#1"
+      ],
+      "skill": "Полный месяц по всем направлениям",
+      "derived": true
+    },
+    "new-period-13": {
+      "sources": [
+        "net-exclusive-months#1",
+        "net-exclusive-months#1"
+      ],
+      "skill": "Помеченные точки и знак изменения",
+      "derived": true
+    },
+    "new-period-14": {
+      "sources": [
+        "live-cash-net-dev#1"
+      ],
+      "skill": "Часть месяца по одному направлению",
+      "derived": true
+    },
+    "new-period-15": {
+      "sources": [
+        "net-exclusive-months#1"
+      ],
+      "skill": "Один итог за январь и февраль",
+      "derived": true
+    },
+    "new-period-16": {
+      "sources": [
+        "net-exclusive-months#1"
+      ],
+      "skill": "Недельный интервал из ответа на уточнение",
+      "derived": true
+    },
+    "new-period-17": {
+      "sources": [
+        "net-exclusive-months#1"
+      ],
+      "skill": "Чистый поток за один день",
+      "derived": true
+    },
+    "new-period-18": {
+      "sources": [
+        "net-exclusive-months#1"
+      ],
+      "skill": "Семь дней на стыке месяцев",
+      "derived": true
+    },
+    "new-period-19": {
+      "sources": [
+        "live-cash-net-dev#1"
+      ],
+      "skill": "Смена периода без сброса направления",
+      "derived": true
+    },
+    "new-period-20": {
+      "sources": [
+        "net-exclusive-months#1"
+      ],
+      "skill": "Скользящее окно для двух частей денежного потока",
+      "derived": true
+    }
+  }
+}

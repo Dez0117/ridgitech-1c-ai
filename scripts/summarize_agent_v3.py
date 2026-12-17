@@ -6,11 +6,13 @@ import json
 from pathlib import Path
 import re
 
-from agent.evaluation import read_cases, summarize
+from agent.evaluation import Expected, grade as evaluate_result, read_cases, summarize
+from agent.models import AgentResult
 
 
 GOLDEN = Path(__file__).resolve().parents[1] / "evals/onec/golden-v3.jsonl"
 ACCEPTANCE = GOLDEN.with_name("acceptance-v3.jsonl")
+CHALLENGE = GOLDEN.with_name("challenge-v3.jsonl")
 
 
 def read_run(folder, cases, reference):
@@ -40,7 +42,13 @@ def read_run(folder, cases, reference):
             if not grade["checks"] or grade["passed"] is not all(grade["checks"].values()):
                 raise ValueError("Итог сценария расходится с проверками.")
             result = row["result"]
+            if reference.get("suite") == "challenge-v3":
+                actual = evaluate_result(AgentResult.model_validate(result), Expected.model_validate(row["expected"]),
+                                         exact_arguments=True)
+                if actual != grade:
+                    raise ValueError("Повторная оценка ответа расходится с сохранённой.")
             rows.append({"case_id": key[0], "run_key": key[1], "grade": grade,
+                         "error_code": (result.get("error") or {}).get("code"),
                          "result": {k: result[k] for k in ("elapsed_seconds", "cost_usd", "usage", "status")}})
     if pending or sum(r["grade"]["passed"] for r in rows) != summary["passed"]:
         raise ValueError("Сводка не совпадает с результатами отдельных сценариев.")
@@ -51,7 +59,7 @@ def aggregate(folder, cases, reference, splits):
     runs = [folder] if (folder / "manifest.json").exists() else sorted(folder.glob("seed*/"))
     if not runs:
         raise ValueError("Укажите папку прогона или папку с повторами seed*.")
-    rows, seeds, versions, sources = [], [], set(), set()
+    rows, seeds, versions, sources, trials = [], [], set(), set(), []
     for path in runs:
         manifest, trial = read_run(path, cases, reference)
         provider = dict(manifest["provider"])
@@ -59,6 +67,8 @@ def aggregate(folder, cases, reference, splits):
         sources.add((manifest["cases_hash"], manifest["dataset_hash"], json.dumps(provider, sort_keys=True),
                      manifest["timeout_seconds"], json.dumps(manifest.get("packages", {}), sort_keys=True)))
         versions.add((manifest["code_hash"], json.dumps(manifest["agent"], sort_keys=True)))
+        trials.append({"seed": manifest["provider"]["seed"], "passed": sum(r["grade"]["passed"] for r in trial),
+                       "cases": len(trial)})
         rows.extend(trial)
     if len(versions) != 1 or len(sources) != 1:
         raise ValueError("Повторы используют разные версии кода, снимки, вопросы или настройки.")
@@ -75,7 +85,18 @@ def aggregate(folder, cases, reference, splits):
                 group["passed"] += row["grade"]["passed"]
         return result
 
+    extra = {}
+    if reference.get("suite") == "challenge-v3":
+        extra = {
+            "trials": trials, "code_hash": manifest["code_hash"], "snapshot": manifest["dataset_hash"],
+            "by_category": groups(lambda cid: [cases[cid]["category"]]),
+            "by_context": groups(lambda cid: ["dialogue" if cases[cid]["history"] else "standalone"]),
+            "by_case": groups(lambda cid: [cid]),
+            "misses": Counter(r["error_code"] or r["result"]["status"] for r in rows if not r["grade"]["passed"]),
+            "wrong_totals": sum(r["grade"]["checks"].get("totals") is False for r in completed),
+        }
     return sources.pop(), {
+        **extra,
         **{k: stats[k] for k in ("cases", "passed", "pass_rate", "cost_usd", "cost_coverage", "p95_seconds")},
         "seeds": seeds, "repetitions": len(seeds), "unique_cases": len(cases),
         "stable_cases": len(cases) - len(failures),
@@ -87,13 +108,20 @@ def aggregate(folder, cases, reference, splits):
     }
 
 
-def report(before, after=None, *, acceptance=False):
-    dataset = ACCEPTANCE if acceptance else GOLDEN
+def report(before, after=None, *, acceptance=False, challenge=False):
+    dataset = CHALLENGE if challenge else ACCEPTANCE if acceptance else GOLDEN
     cases = {c.id: c.model_dump(mode="json") for c in read_cases(dataset)}
     reference = json.loads(dataset.with_suffix(".meta.json").read_bytes())
     if hashlib.sha256(dataset.read_bytes()).hexdigest() != reference["cases_file_sha256"]:
         raise ValueError("Проверьте хеш вопросов v3.")
-    if acceptance:
+    if challenge:
+        if (reference.get("suite") != "challenge-v3" or reference["version"] != "onec-golden-v3"
+                or reference["references"].keys() != cases.keys()
+                or reference["original_sha256"] != hashlib.sha256(GOLDEN.read_bytes()).hexdigest()):
+            raise ValueError("Проверьте происхождение эталонов новой выборки.")
+        splits = {key: {"split": "new_periods" if ref.get("derived") else "new_questions"}
+                  for key, ref in reference["references"].items()}
+    elif acceptance:
         if (reference["version"] != "onec-acceptance-v3" or reference["references"].keys() != cases.keys()
                 or hashlib.sha256(GOLDEN.read_bytes()).hexdigest() != reference["source_sha256"]):
             raise ValueError("Проверьте соответствие дополнительных вопросов исходному набору v3.")
@@ -115,11 +143,14 @@ def report(before, after=None, *, acceptance=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--acceptance", action="store_true", help="Отдельный набор из 16 переформулировок")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--acceptance", action="store_true", help="Отдельный набор из 16 переформулировок")
+    group.add_argument("--challenge", action="store_true", help="Новые 84 сценария с проверкой исходных ответов")
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path, nargs="?")
     args = parser.parse_args()
     try:
-        print(json.dumps(report(args.before, args.after, acceptance=args.acceptance), indent=2, allow_nan=False))
+        print(json.dumps(report(args.before, args.after, acceptance=args.acceptance, challenge=args.challenge),
+                         indent=2, allow_nan=False))
     except (OSError, KeyError, TypeError, ArithmeticError, ValueError):
         parser.error("Нужны полные сопоставимые результаты golden v3 и проверенные хеши снимка и вопросов.")

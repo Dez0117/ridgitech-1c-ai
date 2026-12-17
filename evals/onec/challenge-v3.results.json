@@ -1,0 +1,962 @@
+{
+  "before": {
+    "trials": [
+      {
+        "seed": 42,
+        "passed": 51,
+        "cases": 84
+      },
+      {
+        "seed": 43,
+        "passed": 50,
+        "cases": 84
+      },
+      {
+        "seed": 44,
+        "passed": 53,
+        "cases": 84
+      }
+    ],
+    "code_hash": "0133c0996dd3bcff2eb42ef644f072cd90fb69cc03285433028b85c9dc0110fa",
+    "snapshot": "31d1a50f3b7cba36871a54f5c715cd27a9d51a9169342b6f0fd3830cd204435c",
+    "by_category": {
+      "clarification": {
+        "passed": 32,
+        "cases": 42
+      },
+      "chart": {
+        "passed": 12,
+        "cases": 27
+      },
+      "calendar": {
+        "passed": 32,
+        "cases": 51
+      },
+      "dialogue": {
+        "passed": 19,
+        "cases": 54
+      },
+      "direct": {
+        "passed": 12,
+        "cases": 18
+      },
+      "boundary": {
+        "passed": 30,
+        "cases": 30
+      },
+      "comparison": {
+        "passed": 17,
+        "cases": 30
+      }
+    },
+    "by_context": {
+      "standalone": {
+        "passed": 118,
+        "cases": 177
+      },
+      "dialogue": {
+        "passed": 36,
+        "cases": 75
+      }
+    },
+    "by_case": {
+      "new-limits-14": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-09": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-09": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-sales-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-05": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-02": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-07": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-24": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-07": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-03": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-sales-06": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-13": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-15": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-04": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-07": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-23": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-19": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-05": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-06": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-20": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-02": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-15": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-08": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-15": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-12": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-12": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-12": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-16": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-15": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-11": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-11": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-period-18": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-13": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-22": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-14": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-04": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-05": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-04": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-20": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-07": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-11": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-09": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-18": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-13": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-19": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-18": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-08": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-19": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-03": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-02": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-18": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-limits-09": {
+        "passed": 1,
+        "cases": 3
+      },
+      "new-limits-03": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-01": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-14": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-06": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-04": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-08": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-20": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-16": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-08": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-13": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-05": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-11": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-01": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-period-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-03": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-01": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-01": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-16": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-16": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-06": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-limits-12": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-period-19": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-21": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-02": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-20": {
+        "passed": 1,
+        "cases": 3
+      },
+      "new-period-14": {
+        "passed": 3,
+        "cases": 3
+      }
+    },
+    "misses": {
+      "needs_clarification": 82,
+      "INCOMPLETE_DATA": 6,
+      "UNSUPPORTED_METRIC": 7,
+      "completed": 3
+    },
+    "wrong_totals": 3,
+    "cases": 252,
+    "passed": 154,
+    "pass_rate": 0.6111111111111112,
+    "cost_usd": "0.147341196",
+    "cost_coverage": 1.0,
+    "p95_seconds": 2.6739692501723766,
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "repetitions": 3,
+    "unique_cases": 84,
+    "stable_cases": 46,
+    "wrong_completed": 3,
+    "unexpected_completed": 0,
+    "by_split": {
+      "new_questions": {
+        "passed": 116,
+        "cases": 192
+      },
+      "new_periods": {
+        "passed": 38,
+        "cases": 60
+      }
+    },
+    "by_status": {
+      "needs_clarification": {
+        "passed": 32,
+        "cases": 42
+      },
+      "completed": {
+        "passed": 92,
+        "cases": 180
+      },
+      "failed": {
+        "passed": 30,
+        "cases": 30
+      }
+    },
+    "by_operation": {
+      "get_top_counterparties": {
+        "passed": 9,
+        "cases": 15
+      },
+      "get_cash_outflows": {
+        "passed": 8,
+        "cases": 27
+      },
+      "get_sales_turnovers": {
+        "passed": 20,
+        "cases": 33
+      },
+      "get_cash_receipts_by_direction": {
+        "passed": 22,
+        "cases": 39
+      },
+      "get_customer_balances": {
+        "passed": 12,
+        "cases": 15
+      },
+      "get_supplier_balances": {
+        "passed": 12,
+        "cases": 15
+      },
+      "get_net_cash_flow": {
+        "passed": 6,
+        "cases": 24
+      },
+      "get_cash_balance": {
+        "passed": 3,
+        "cases": 12
+      }
+    }
+  },
+  "after": {
+    "trials": [
+      {
+        "seed": 42,
+        "passed": 51,
+        "cases": 84
+      },
+      {
+        "seed": 43,
+        "passed": 53,
+        "cases": 84
+      },
+      {
+        "seed": 44,
+        "passed": 53,
+        "cases": 84
+      }
+    ],
+    "code_hash": "4e15feca211570034bdef003dfc864c8ffbdb2d8b5369333780f16fa9f0553f6",
+    "snapshot": "31d1a50f3b7cba36871a54f5c715cd27a9d51a9169342b6f0fd3830cd204435c",
+    "by_category": {
+      "clarification": {
+        "passed": 30,
+        "cases": 42
+      },
+      "chart": {
+        "passed": 11,
+        "cases": 27
+      },
+      "calendar": {
+        "passed": 44,
+        "cases": 51
+      },
+      "dialogue": {
+        "passed": 21,
+        "cases": 54
+      },
+      "direct": {
+        "passed": 12,
+        "cases": 18
+      },
+      "boundary": {
+        "passed": 30,
+        "cases": 30
+      },
+      "comparison": {
+        "passed": 9,
+        "cases": 30
+      }
+    },
+    "by_context": {
+      "standalone": {
+        "passed": 121,
+        "cases": 177
+      },
+      "dialogue": {
+        "passed": 36,
+        "cases": 75
+      }
+    },
+    "by_case": {
+      "new-limits-14": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-09": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-09": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-05": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-02": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-07": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-24": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-07": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-cash-03": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-06": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-13": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-15": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-04": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-07": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-23": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-19": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-05": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-06": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-20": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-02": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-15": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-08": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-15": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-12": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-12": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-12": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-16": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-15": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-11": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-11": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-18": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-13": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-22": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-14": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-04": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-05": {
+        "passed": 1,
+        "cases": 3
+      },
+      "new-limits-04": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-20": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-07": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-11": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-09": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-18": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-13": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-19": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-18": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-08": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-19": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-03": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-02": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-18": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-09": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-03": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-01": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-14": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-cash-06": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-04": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-08": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-20": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-16": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-08": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-13": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-05": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-cash-10": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-11": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-cash-01": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-period-17": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-03": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-01": {
+        "passed": 2,
+        "cases": 3
+      },
+      "new-limits-01": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-16": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-sales-16": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-06": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-12": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-19": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-limits-21": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-limits-02": {
+        "passed": 0,
+        "cases": 3
+      },
+      "new-sales-20": {
+        "passed": 3,
+        "cases": 3
+      },
+      "new-period-14": {
+        "passed": 3,
+        "cases": 3
+      }
+    },
+    "misses": {
+      "needs_clarification": 84,
+      "UNSUPPORTED_METRIC": 8,
+      "INCOMPLETE_DATA": 3
+    },
+    "wrong_totals": 0,
+    "cases": 252,
+    "passed": 157,
+    "pass_rate": 0.623015873015873,
+    "cost_usd": "0.112146134",
+    "cost_coverage": 1.0,
+    "p95_seconds": 2.8477390841580927,
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "repetitions": 3,
+    "unique_cases": 84,
+    "stable_cases": 50,
+    "wrong_completed": 0,
+    "unexpected_completed": 0,
+    "by_split": {
+      "new_questions": {
+        "passed": 118,
+        "cases": 192
+      },
+      "new_periods": {
+        "passed": 39,
+        "cases": 60
+      }
+    },
+    "by_status": {
+      "needs_clarification": {
+        "passed": 30,
+        "cases": 42
+      },
+      "completed": {
+        "passed": 97,
+        "cases": 180
+      },
+      "failed": {
+        "passed": 30,
+        "cases": 30
+      }
+    },
+    "by_operation": {
+      "get_top_counterparties": {
+        "passed": 11,
+        "cases": 15
+      },
+      "get_cash_outflows": {
+        "passed": 9,
+        "cases": 27
+      },
+      "get_sales_turnovers": {
+        "passed": 20,
+        "cases": 33
+      },
+      "get_cash_receipts_by_direction": {
+        "passed": 19,
+        "cases": 39
+      },
+      "get_customer_balances": {
+        "passed": 11,
+        "cases": 15
+      },
+      "get_supplier_balances": {
+        "passed": 15,
+        "cases": 15
+      },
+      "get_net_cash_flow": {
+        "passed": 9,
+        "cases": 24
+      },
+      "get_cash_balance": {
+        "passed": 3,
+        "cases": 12
+      }
+    }
+  },
+  "change_pp": 1.19
+}
