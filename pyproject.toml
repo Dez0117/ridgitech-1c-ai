@@ -44,6 +44,7 @@ include = ["tools*", "agent*", "backend*", "services*"]
 
 [tool.setuptools.package-data]
 tools = ["*.md"]
+"services.onec_data" = ["semantic_catalog.toml"]
 agent = ["prompts/*.md", "fixtures/*.json"]
 
 [tool.pytest.ini_options]

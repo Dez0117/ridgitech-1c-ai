@@ -1,10 +1,26 @@
-"""Conservative accounting-date resolution; ambiguous dates require clarification."""
+"""Определение учётных дат с запросом уточнения при неоднозначности."""
 import re
 from datetime import date, timedelta
 
 
 MONTHS = ["январ", "феврал", "март", "апрел", "ма[йяе]", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"]
 MONTH = r"\b(" + "|".join(root + (r"\w*" if not root.endswith("]") else "") for root in MONTHS) + r")\b"
+NUMERIC_DATE = r"20\d{2}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.20\d{2}"
+RANGE_BOUND = (
+    rf"(?:{NUMERIC_DATE}|(?:\d{{1,2}}\s+)?{MONTH}(?:\s+20\d{{2}}(?:\s+год\w*)?)?(?!\s+\d{{4}}\b)"
+    r"|(?:сегодня|вчера|позавчера)(?:шн\w*\s+(?:день|дня))?"
+    r"|(?:прошл|предыдущ|текущ|эт)\w*\s+(?:календарн\w*\s+)?месяц\w*)\b"
+)
+RANGE_START = r"\b(?:[сc]|со|от)\s+"
+COMPARISON = re.compile(r"сравн|сопостав|отлич|разниц")
+DATE_RANGE = re.compile(
+    rf"{RANGE_START}(?P<left>{RANGE_BOUND}|\d{{1,2}})(?:\s*г\.)?\s+(?P<connector>по|до)\b"
+    rf"(?:\s+(?P<right>{RANGE_BOUND}))?"
+)
+# Без предлога «с» нужны две явные даты. Иначе «за январь по направлению» стало бы диапазоном.
+BARE_RANGE = re.compile(
+    rf"\b(?P<left>{RANGE_BOUND})(?:\s*г\.)?\s+(?P<connector>по|до)\s+(?P<right>{RANGE_BOUND})"
+)
 
 
 class DateClarification(ValueError):
@@ -31,20 +47,62 @@ def parse_date(value):
     return date.fromisoformat(value) if "-" in value else date(*reversed([int(v) for v in value.split(".")]))
 
 
-def resolve_period(text, today):
+def resolve_range(text, today, *, full_current_month):
+    """Сохранить обе границы интервала до разбора одиночных дат и относительных периодов."""
+    match = DATE_RANGE.search(text) or BARE_RANGE.search(text)
+    if not match:
+        # Не принимать «с даты договора до сегодня» за запрос только за сегодня.
+        end = re.search(rf"\b(до|по)\s+{RANGE_BOUND}", text)
+        if end and (end[1] == "до" or re.search(RANGE_START, text[:end.start()])):
+            raise DateClarification("Уточните начало периода.")
+        if not COMPARISON.search(text) and re.search(RANGE_START + RANGE_BOUND, text):
+            raise DateClarification("Уточните окончание периода.")
+        return None
+    left, right = match["left"], match["right"]
+    if not right or DATE_RANGE.search(text, match.end()) or BARE_RANGE.search(text, match.end()):
+        raise DateClarification("Уточните обе границы периода.")
+    if left.isdigit():
+        # В записи «с 15 по 20 января 2025» месяц и год указаны только справа.
+        named_day = re.match(r"\d{1,2}\s+" + MONTH, right)
+        if not named_day:
+            raise DateClarification("Уточните месяц и год начала периода.")
+        left += " " + named_day[1]
+    years = set(re.findall(r"\b20\d{2}\b", left + " " + right))
+
+    def endpoint(value):
+        if re.search(MONTH, value) and not re.search(r"\b20\d{2}\b", value):
+            if len(years) != 1:
+                raise DateClarification("Уточните год для границ периода.")
+            value += " " + next(iter(years))
+        return resolve_period(value, today, full_current_month=full_current_month)[0]
+
+    first, last = endpoint(left), endpoint(right)
+    inclusive = match["connector"] == "по"
+    if re.search(r"\bне\s+включ", text):
+        inclusive = False
+    elif re.search(r"\bвключительно\b", text):
+        inclusive = True
+    end = last["end_exclusive"] if inclusive else last["start"]
+    return window(date.fromisoformat(first["start"]), date.fromisoformat(end))
+
+
+def resolve_period(text, today, *, full_current_month=False):
     text = text.casefold().replace("ё", "е").strip()
     try:
-        if re.search(r"сравн|сопостав|отлич|разниц", text):
+        if COMPARISON.search(text):
             parts = re.split(r"\s+(?:и|против)\s+", text)
             separate = []
             if len(parts) > 1:
                 for part in parts:
                     try:
-                        separate.extend(resolve_period(part, today))
+                        separate.extend(resolve_period(part, today, full_current_month=full_current_month))
                     except DateClarification:
                         pass
                 if len(separate) > 1:
                     return separate
+        interval = resolve_range(text, today, full_current_month=full_current_month)
+        if interval:
+            return [interval]
         if re.search(r"(?:прошл|предыдущ)\w*\s+(?:календарн\w*\s+)?месяц", text):
             end = today.replace(day=1)
             return [window(shifted_month(end, -1), end)]
@@ -65,34 +123,22 @@ def resolve_period(text, today):
             return [window(day, day + timedelta(days=1))]
         if re.search(r"сегодня|сегодняшн", text):
             return [window(today, today + timedelta(days=1))]
-        if re.search(r"(?:текущ\w*|эт\w*)\s+месяц", text):
-            return [window(today.replace(day=1), today + timedelta(days=1))]
+        if re.search(r"\b(?:текущ\w*|эт\w*)\s+(?:календарн\w*\s+)?месяц", text):
+            # Для среза нужна граница календарного месяца, для оборотов — период по текущий день.
+            end = shifted_month(today, 1) if full_current_month else today + timedelta(days=1)
+            return [window(today.replace(day=1), end)]
 
-        numeric = re.findall(r"20\d{2}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.20\d{2}", text)
+        numeric = re.findall(NUMERIC_DATE, text)
         if numeric:
             days = [parse_date(value) for value in numeric]
-            if len(days) == 2 and re.search(r"\b(?:с|от)\s+", text):
-                exclusive = bool(re.search(r"\bдо\b|не\s+включ", text)) and "включительно" not in text
-                return [window(days[0], days[1] + (timedelta(0) if exclusive else timedelta(days=1)))]
             return [window(day, day + timedelta(days=1)) for day in days]
 
-        short_range = re.search(r"(?:с|от)\s+(\d{1,2})\s+(по|до)\s+(\d{1,2})\s+" + MONTH + r"\s+(20\d{2})", text)
-        if short_range:
-            first, connector, last, month, year = short_range.groups()
-            start = date(int(year), month_number(month), int(first))
-            end = date(int(year), month_number(month), int(last))
-            if connector == "по" or "включительно" in text:
-                end += timedelta(days=1)
-            return [window(start, end)]
         days = re.findall(r"\b(\d{1,2})\s+" + MONTH + r"(?:\s+(20\d{2}))?", text)
         if days:
             years = set(re.findall(r"20\d{2}", text))
             if any(not year for day, month, year in days) and len(years) != 1:
                 raise DateClarification("Уточните год для указанной даты.")
             points = [date(int(year or next(iter(years))), month_number(month), int(day)) for day, month, year in days]
-            if len(points) == 2 and re.search(r"\b(?:с|от)\s+", text):
-                exclusive = bool(re.search(r"\bдо\b", text)) and "включительно" not in text
-                return [window(points[0], points[1] + (timedelta(0) if exclusive else timedelta(days=1)))]
             return [window(day, day + timedelta(days=1)) for day in points]
 
         quarters = [(match.start(), match[1], match[2]) for match in re.finditer(r"q([1-4])\s*(20\d{2})", text)]

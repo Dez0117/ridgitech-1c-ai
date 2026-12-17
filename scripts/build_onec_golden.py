@@ -1,14 +1,13 @@
-"""Build engineering gold labels from bounded, read-only OData extracts.
+"""Построение инженерных эталонов по ограниченной выгрузке OData в режиме чтения.
 
-No agent, calculation tool or OneCDataService is used to calculate labels.
-Raw records stay under ignored runs/; only questions and aggregated labels are exported.
+Эталоны рассчитываются независимо от агента и инструментов сервиса.
+Исходные записи остаются в локальной папке runs/. Экспортируются вопросы и агрегаты.
 """
 
 import argparse
 import asyncio
 import hashlib
 import json
-import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP, localcontext
@@ -16,6 +15,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from services.onec_data.archive import read_snapshot
 from services.onec_data.client import ODataReader
 from services.onec_data.config import DataSettings
 from services.onec_data.models import CATALOGS, METRIC_ID, MOVEMENTS
@@ -30,29 +30,32 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
 
 
-def oracle(rows, organization, direction, start, end):
-    """Independent label: exact scope, half-open accounting dates, active receipts."""
+def oracle(rows, organization, direction, start, end, *, amount_field="Сумма"):
+    """Сумма активных поступлений за полуоткрытый период по точным идентификаторам."""
     selected = [r for r in rows if r["Организация_Key"] == organization
                 and r["НаправлениеДеятельности_Key"] == direction
                 and start <= r["Period"][:10] < end and r["Active"] is True
                 and r["ВидДвиженияДС"] == "Поступление"]
     with localcontext() as context:
         context.prec = 50
-        total = format(sum((Decimal(str(r["Сумма"])) for r in selected), Decimal(0))
+        total = format(sum((Decimal(str(r[amount_field])) for r in selected), Decimal(0))
                        .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f") if selected else None
     return total, len(selected)
 
 
 async def capture(folder):
     if folder.exists() and any(folder.iterdir()):
-        raise ValueError("Source folder must be new; use --reuse to rebuild labels from a saved capture.")
+        raise ValueError("Укажите пустую папку или используйте --reuse для ранее сохранённой выгрузки.")
     folder.mkdir(parents=True, exist_ok=True)
     reader = ODataReader(DataSettings())
     methods = []
     reader.http.event_hooks["request"] = [lambda request: audit_get(request, methods)]
     try:
+        semantics = reader.load_catalog()
+        amount_field = semantics.entities[MOVEMENTS].amount_field
+        # Сохраняем именно тот ответ 1С, по которому проверены схема и выбранный ресурс.
         metadata = await reader.get("$metadata")
-        catalog, version = await reader.metadata()
+        catalog, version = await reader.metadata(semantics=semantics, response=metadata)
         dimensions = {}
         for kind in ("organization", "direction"):
             values, _ = await reader.rows(CATALOGS[kind], select="Ref_Key,Description",
@@ -60,18 +63,22 @@ async def capture(folder):
             dimensions[kind] = [{"id": r["Ref_Key"], "name": r["Description"]} for r in values]
         keys = catalog[MOVEMENTS]["keys"]
         fields = list(dict.fromkeys([*keys, "Period", "Active", "Организация_Key",
-                                    "НаправлениеДеятельности_Key", "ВидДвиженияДС", "Сумма"]))
+                                    "НаправлениеДеятельности_Key", "ВидДвиженияДС", amount_field]))
         records, pages = [], 0
         for start, end in PERIODS:
-            # Include outflows/inactive records: the independent oracle applies business filters itself.
+            # Выбытия и неактивные записи отсекает независимый расчёт эталона.
             values, count = await reader.rows(MOVEMENTS, select=",".join(fields), order_by=",".join(keys),
                 predicate=f"Period ge datetime'{start}T00:00:00' and Period lt datetime'{end}T00:00:00'")
             records.extend(values)
             pages += count
         if len({tuple(row[key] for key in keys) for row in records}) != len(records):
-            raise ValueError("Duplicate register keys in the source capture")
+            raise ValueError("В исходной выгрузке повторяются ключи регистра.")
+        if any(amount_field not in row for row in records):
+            raise ValueError("В выгрузке отсутствует выбранное денежное поле.")
         snapshot = {"captured_at": datetime.now().astimezone().isoformat(), "base_id": reader.settings.onec_base_id,
-            "catalog_version": version, "periods": PERIODS, "dimensions": dimensions, "records": records,
+            "catalog_version": f"{version}.{semantics.digest}", "amount_field": amount_field,
+            "semantic_catalog": semantics.model_dump(mode="json"),
+            "periods": PERIODS, "dimensions": dimensions, "records": records,
             "metadata_sha256": hashlib.sha256(metadata.content).hexdigest(), "keys": keys,
             "published_entities": [e.attrib["Name"] for e in ET.fromstring(metadata.content).iter()
                                    if e.tag.endswith("}EntitySet")],
@@ -85,11 +92,12 @@ async def capture(folder):
 
 async def audit_get(request, methods):
     if request.method != "GET":
-        raise ValueError("OData writes are forbidden")
+        raise ValueError("Для контрольной выгрузки разрешён только GET.")
     methods.append(request.method)
 
 
 def build(snapshot):
+    amount_field = snapshot.get("amount_field", "Сумма")
     orgs = {r["name"]: r["id"] for r in snapshot["dimensions"]["organization"]}
     dirs = {r["name"]: r["id"] for r in snapshot["dimensions"]["direction"]}
     soft = orgs['ООО «Демо-Софт»']
@@ -105,7 +113,7 @@ def build(snapshot):
                 organization=soft, selected=True, history="", category="calculation", today="2026-11-16", other=None):
         row = base(case_id, question, category, organization=organization if selected else None, history=history, today=today)
         queries = [(organization, direction, start, end)] + ([other] if other else [])
-        labels = [oracle(snapshot["records"], *query) for query in queries]
+        labels = [oracle(snapshot["records"], *query, amount_field=amount_field) for query in queries]
         row["expect"] = {"status": "completed", "tools": ["get_cash_receipts_by_direction"] * len(queries),
             "totals": [value for value, count in labels], "units": ["ед. учёта"] * len(queries),
             "source_kind": "odata", "warning_contains": "Демонстрационная методика",
@@ -214,7 +222,10 @@ def render_questions(cases, snapshot):
 
 async def main(args):
     load_dotenv(ROOT / ".env", override=False)
-    snapshot = json.loads((args.source / "snapshot.json").read_text()) if args.reuse else await capture(args.source)
+    if args.reuse:
+        snapshot, _, _, _ = read_snapshot(args.source)
+    else:
+        snapshot = await capture(args.source)
     cases = build(snapshot)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text("".join(json.dumps(case, ensure_ascii=False) + "\n" for case in cases), encoding="utf-8")
@@ -223,9 +234,10 @@ async def main(args):
     metadata = {"version": "onec-golden-v1", "label_status": "engineering_reference_pending_customer_review",
         "oracle_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "captured_at": snapshot["captured_at"], "snapshot_sha256": digest, "catalog_version": snapshot["catalog_version"],
-        "entity": MOVEMENTS, "source_periods": snapshot["periods"], "source_records": len(snapshot["records"]),
+        "entity": MOVEMENTS, "amount_field": snapshot.get("amount_field", "Сумма"),
+        "source_periods": snapshot["periods"], "source_records": len(snapshot["records"]),
         "source_audit": snapshot["audit"], "published_entities": snapshot["published_entities"],
-        "method": "Independent Decimal sum; active=true; movement=Поступление; exact organization/direction; [start,end).",
+        "method": "Независимая сумма Decimal по активным поступлениям за [start, end) с отбором по организации и направлению.",
         "unit": "ед. учёта", "customer_approved": False, "cases": len(cases)}
     args.output.with_suffix(".meta.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     smoke_ids = {"cash-canonical", "cash-colloquial", "cash-org-name", "cash-support", "cash-empty-org", "cash-inclusive-range",
@@ -240,5 +252,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "runs/onec-golden-source-v1")
     parser.add_argument("--output", type=Path, default=ROOT / "evals/onec/golden-v1.jsonl")
-    parser.add_argument("--reuse", action="store_true", help="Rebuild from local snapshot without any OData requests")
+    parser.add_argument("--reuse", action="store_true", help="Пересобрать эталоны из локального снимка без обращений к OData")
     asyncio.run(main(parser.parse_args()))

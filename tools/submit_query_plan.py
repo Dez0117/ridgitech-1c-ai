@@ -1,8 +1,8 @@
 import asyncio
 import hashlib
 
-from ._models import Arguments as BaseArguments, QueryPlan
-from ._runtime import BackendError, canonical
+from ._models import AS_OF_TOOLS, Arguments as BaseArguments, QueryPlan
+from ._runtime import BackendError, canonical, semantic_source_fields
 
 
 class Arguments(BaseArguments):
@@ -11,6 +11,7 @@ class Arguments(BaseArguments):
 
 def accepted(runtime):
     return {"data": {"status": "accepted", "plan_id": runtime.plan_id,
+                     "metric_approval": runtime.plan_approval, "metric_synonyms": runtime.plan_synonyms,
                      "plan": {**runtime.plan, "steps": list(runtime.steps.values())}}}
 
 
@@ -34,6 +35,10 @@ async def execute(runtime, args: Arguments):
         if (plan.semantic_version, plan.catalog_version) != (
                 definition.get("semantic_version"), definition.get("catalog_version")):
             raise BackendError("STALE_PLAN", "Обновите определение метрики и версию каталога.")
+        try:
+            source_fields = semantic_source_fields(definition)
+        except ValueError:
+            raise BackendError("INVALID_DEFINITION", "Проверьте реквизиты семантического справочника.") from None
         signatures = set()
         steps = {}
         for step in plan.steps:
@@ -43,7 +48,7 @@ async def execute(runtime, args: Arguments):
                 raise BackendError("PLAN_MISMATCH", "Метрика и организация шага отличаются от плана.")
             if step.tool not in definition.get("supported_tools", []):
                 raise BackendError("UNSUPPORTED_OPERATION", "Операция не разрешена определением метрики.")
-            time_kind = "as_of" if step.tool == "get_customer_balances" else "period"
+            time_kind = "as_of" if step.tool in AS_OF_TOOLS else "period"
             if definition.get("time_kind") != time_kind:
                 raise BackendError("INVALID_PLAN", "Параметры времени не соответствуют определению метрики.")
             groups = normalized.get("group_by", [])
@@ -64,6 +69,9 @@ async def execute(runtime, args: Arguments):
         identity = {"request_id": runtime.context.request_id, "base_id": runtime.context.base_id, "plan": payload}
         runtime.plan_id = hashlib.sha256(canonical(identity).encode()).hexdigest()[:24]
         runtime.plan = payload
+        runtime.plan_approval = definition["approval"]
+        runtime.plan_synonyms = list(definition.get("synonyms", []))
+        runtime.plan_source_fields = source_fields
         runtime.steps = steps
         runtime.plan_row_limit = definition.get("max_rows_per_plan")
         runtime.step_locks = {step_id: asyncio.Lock() for step_id in steps}

@@ -17,7 +17,11 @@ BUSINESS = {
     "get_sales_turnovers": SALES,
     "get_top_counterparties": {**SALES, "limit": 5},
     "get_cash_receipts_by_direction": {**SALES, "metric_id": "cash", "direction_id": "direction-1"},
+    "get_cash_outflows": {**SALES, "metric_id": "outflows", "direction_id": "direction-1"},
+    "get_net_cash_flow": {**SALES, "metric_id": "flow"},
+    "get_cash_balance": {"metric_id": "money", "organization_id": "org-1", "as_of": "2025-02-01T00:00:00+03:00"},
     "get_customer_balances": {"metric_id": "balances", "organization_id": "org-1", "as_of": "2025-02-01T00:00:00+03:00"},
+    "get_supplier_balances": {"metric_id": "payables", "organization_id": "org-1", "as_of": "2025-02-01T00:00:00+03:00"},
 }
 
 
@@ -25,11 +29,15 @@ def definition(metric_id):
     supported = {
         "sales": ["get_sales_turnovers", "get_top_counterparties"],
         "cash": ["get_cash_receipts_by_direction"],
+        "outflows": ["get_cash_outflows"],
+        "flow": ["get_net_cash_flow"],
+        "money": ["get_cash_balance"],
         "balances": ["get_customer_balances"],
+        "payables": ["get_supplier_balances"],
     }
     return {"metric_id": metric_id, "approval": "approved", "semantic_version": "v1",
             "catalog_version": "v1", "supported_tools": supported[metric_id],
-            "time_kind": "as_of" if metric_id == "balances" else "period",
+            "time_kind": "as_of" if metric_id in {"balances", "payables", "money"} else "period",
             "allowed_group_by": ["direction"], "allowed_filters": ["posted", "currency"],
             "required_filters": {"posted": True, "currency": "RUB"}}
 
@@ -44,7 +52,7 @@ def plan(operation="get_sales_turnovers", arguments=None):
 class FakeBackend:
     def __init__(self):
         self.calls = []
-        self.definitions = {name: definition(name) for name in ["sales", "cash", "balances"]}
+        self.definitions = {args["metric_id"]: definition(args["metric_id"]) for args in BUSINESS.values()}
         self.complete = True
         self.sources = ["control-source"]
         self.data = {"value": "1234.56", "unit": "RUB"}
@@ -68,7 +76,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.backend = FakeBackend()
         self.context = ToolContext(request_id="request-1", base_id="base-1",
-            allowed_metric_ids=frozenset({"sales", "cash", "balances"}),
+            allowed_metric_ids=frozenset(self.backend.definitions),
             allowed_organization_ids=frozenset({"org-1"}), allowed_entity_names=frozenset({"Sales"}))
         self.tools = {tool.name: tool for tool in create_tools(self.backend, self.context)}
 
@@ -79,7 +87,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         return await self.call("submit_query_plan", {"plan": payload or plan()})
 
     async def test_real_langchain_tools_and_complete_schemas(self):
-        self.assertEqual(len(self.tools), 9)
+        self.assertEqual(len(self.tools), 13)
         for name, tool in self.tools.items():
             self.assertIsInstance(tool, BaseTool)
             self.assertTrue(tool.description.startswith("# " + name))

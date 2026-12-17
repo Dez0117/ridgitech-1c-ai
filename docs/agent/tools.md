@@ -90,6 +90,12 @@ result = await search.ainvoke({"query": "обороты продаж"})
 `allowed_group_by`, `allowed_filters` и `required_filters`. API применяет обязательные
 фильтры из определения независимо от переданных пользователем фильтров.
 
+В режиме `onec` [справочник 1С](../data/onec.md#справочник-показателей-и-источников)
+добавляет `amount_field`, `dimensions`, `relationships`, `catalog_revision` и `semantic_digest`.
+Значение `catalog_version` передаётся в план целиком. Адаптер сам берёт его из принятого плана
+и передаёт в поле `expected_catalog_version` запроса на расчёт. При `STALE_PLAN` запросите
+определение заново и соберите новый план. Результаты с разными версиями объединять нельзя.
+
 Период передаётся как `{"start": "2025-01-01", "end_exclusive": "2025-02-01"}`.
 Момент `as_of` - ISO datetime с явной временной зоной. `limit` рейтинга - от 1 до 100.
 Чужие поля, включая URL, базу и изменения прав, отклоняются схемой.
@@ -117,7 +123,16 @@ result = await search.ainvoke({"query": "обороты продаж"})
 | `get_sales_turnovers` | [get_sales_turnovers.md](../../tools/get_sales_turnovers.md) | [get_sales_turnovers.py](../../tools/get_sales_turnovers.py) |
 | `get_top_counterparties` | [get_top_counterparties.md](../../tools/get_top_counterparties.md) | [get_top_counterparties.py](../../tools/get_top_counterparties.py) |
 | `get_cash_receipts_by_direction` | [get_cash_receipts_by_direction.md](../../tools/get_cash_receipts_by_direction.md) | [get_cash_receipts_by_direction.py](../../tools/get_cash_receipts_by_direction.py) |
+| `get_cash_outflows` | [get_cash_outflows.md](../../tools/get_cash_outflows.md) | [get_cash_outflows.py](../../tools/get_cash_outflows.py) |
+| `get_net_cash_flow` | [get_net_cash_flow.md](../../tools/get_net_cash_flow.md) | [get_net_cash_flow.py](../../tools/get_net_cash_flow.py) |
+| `get_cash_balance` | [get_cash_balance.md](../../tools/get_cash_balance.md) | [get_cash_balance.py](../../tools/get_cash_balance.py) |
 | `get_customer_balances` | [get_customer_balances.md](../../tools/get_customer_balances.md) | [get_customer_balances.py](../../tools/get_customer_balances.py) |
+| `get_supplier_balances` | [get_supplier_balances.md](../../tools/get_supplier_balances.md) | [get_supplier_balances.py](../../tools/get_supplier_balances.py) |
+
+Для долга покупателей перед организацией выбирают `get_customer_balances`.
+Для долга организации перед поставщиками выбирают `get_supplier_balances`.
+Аргументы среза у них одинаковые, но у каждой операции своё определение метрики
+и свой регистр 1С. При неоднозначном вопросе агент уточняет, кто кому должен.
 
 ## Правила исполнения
 

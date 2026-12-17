@@ -1,6 +1,7 @@
 import hashlib
 import asyncio
 import json
+import math
 import re
 import statistics
 import subprocess
@@ -16,10 +17,13 @@ from zoneinfo import ZoneInfo
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import BaseModel, ConfigDict, Field
 
+from services.onec_data.models import BALANCE_METRICS, BALANCE_REGISTERS, SALES, SALES_METRIC_ID
 from tools import BackendError, create_tools
+from tools._models import AS_OF_TOOLS
 from .fixture_backend import FixtureBackend
 from .graph import AnalyticsAgent
 from .models import AgentResult
+from .presentation import CASH_METHODS, TITLES, cash_source_matches, counterparty_labels, period_label
 
 
 class Expected(BaseModel):
@@ -61,6 +65,26 @@ def read_cases(path):
     return cases
 
 
+def read_onec_suite(folder=Path("evals/onec")):
+    """Составить единый набор для живой базы из существующих эталонов в фиксированном порядке."""
+    selection = {
+        "smoke-v1.jsonl": ("cash-canonical", "cash-compare-years", "unsupported-revenue"),
+        "sales-live.jsonl": None, "balances-live.jsonl": None,
+        "payables-live.jsonl": None, "cash-live.jsonl": None,
+    }
+    cases, sources = [], {}
+    seen = set()
+    for filename, subset in selection.items():
+        by_id = {case.id: case for case in read_cases(Path(folder) / filename)}
+        ids = list(subset or by_id)
+        if not by_id.keys() >= set(ids) or seen.intersection(ids):
+            raise ValueError(f"В наборе 1С отсутствует или повторяется контрольный пример из {filename}.")
+        cases.extend(by_id[key] for key in ids)
+        sources[filename] = ids
+        seen.update(ids)
+    return cases, {"suite": "onec-live-v1", "sources": sources}
+
+
 def contains(actual, expected):
     if isinstance(expected, dict):
         return isinstance(actual, dict) and all(key in actual and contains(actual[key], value)
@@ -68,8 +92,79 @@ def contains(actual, expected):
     return actual == expected
 
 
+def source_matches_metric(record, source):
+    """Проверить методику конкретной метрики независимо от наличия числового ответа."""
+    arguments = record["arguments"]
+    if record["tool"] in CASH_METHODS:
+        return cash_source_matches(record, source)
+    if record["tool"] in BALANCE_METRICS:
+        metric_id = BALANCE_METRICS[record["tool"]]
+        return (arguments.get("metric_id") == metric_id and source.get("entity") == BALANCE_REGISTERS[metric_id]
+                and source.get("function") == "Balance" and source.get("timezone") == "Europe/Moscow"
+                and source.get("as_of") == arguments["as_of"]
+                and source.get("dimensions") == ["Организация", "Контрагент", "Договор"]
+                and source.get("mandatory_filters") == {"positive_contract_balances": True}
+                and source.get("counterparty_ids") == arguments.get("counterparty_ids", [])
+                and source.get("group_by") == arguments.get("group_by", []))
+    if record["tool"] in {"get_sales_turnovers", "get_top_counterparties"}:
+        groups = ["counterparty_id"] if record["tool"] == "get_top_counterparties" else arguments.get("group_by", [])
+        return (arguments.get("metric_id") == SALES_METRIC_ID and source.get("entity") == SALES
+                and source.get("mandatory_filters") == {"active": True}
+                and source.get("filters") == arguments.get("filters", {})
+                and source.get("group_by") == groups and source.get("limit") == arguments.get("limit"))
+    return (record["tool"] == "get_cash_receipts_by_direction"
+            and source.get("mandatory_filters") == {"active": True, "movement_kind": "Поступление"})
+
+
+def counterparty_labels_match(records, charts):
+    """Сверить каждую подпись графика с контрагентом из соответствующей строки."""
+    entries = [(record, row) for record in records for row in record["data"].get("rows", [])]
+    points = [point for chart in charts for point in chart.get("points", [])]
+    if not entries or len(entries) != len(points):
+        return False
+    if any(not isinstance(row.get(field), str) or not row[field].strip()
+           for _, row in entries for field in ("counterparty_id", "counterparty_name")):
+        return False
+    labels = counterparty_labels(row for _, row in entries)
+    for (record, row), point in zip(entries, points):
+        expected = labels[row["counterparty_id"]]
+        actual = point.get("label")
+        if len(records) > 1:
+            args = record["arguments"]
+            suffix = " / " + period_label(args)
+            if args.get("filters", {}).get("direction_id"):
+                if not isinstance(actual, str) or not actual.startswith(expected + " / ") or not actual.endswith(suffix):
+                    return False
+                continue
+            expected += suffix
+        if actual != expected:
+            return False
+    return True
+
+
+def cash_labels_match(records, charts):
+    """Сверить название направления из справочника 1С и период каждой непустой точки."""
+    expected = []
+    for record in records:
+        if not record["data"]["rows"]:
+            continue
+        args = record["arguments"]
+        label = period_label(args)
+        if args.get("direction_id"):
+            sources = record.get("sources", [])
+            if len(sources) != 1 or not cash_source_matches(record, sources[0]):
+                return False
+            name = sources[0].get("direction_name")
+            if not isinstance(name, str) or not name.strip():
+                return False
+            label = name + " / " + label
+        expected.append(label)
+    return expected == [point.get("label") for chart in charts for point in chart.get("points", [])]
+
+
 def grade(result, expected):
     checks = {"status": result.status == expected.status}
+    ranking = any(row.get("tool") == "get_top_counterparties" for row in result.results)
     if expected.chart_type:
         if expected.chart_type == "none":
             checks["chart"] = not result.charts
@@ -86,9 +181,20 @@ def grade(result, expected):
                 ] == [(record["step_id"], row["value"]) for record in result.results for row in record["data"].get("rows", [])]
             checks["chart_units"] = bool(result.charts) and all(
                 c.get("unit") in {row["data"]["unit"] for row in result.results} for c in result.charts)
+            if ranking or any(row.get("tool") in BALANCE_METRICS and
+                              row["arguments"].get("group_by") == ["counterparty_id"] for row in result.results):
+                checks["chart_labels"] = counterparty_labels_match(result.results, result.charts)
+            if any(row.get("tool") in BALANCE_METRICS or row.get("tool") in CASH_METHODS for row in result.results):
+                checks["chart_title"] = all(chart.get("title") == TITLES[result.results[0]["tool"]]
+                                            for chart in result.charts)
+            if any(row.get("tool") in CASH_METHODS for row in result.results):
+                checks["chart_labels"] = cash_labels_match(result.results, result.charts)
     if expected.verified:
-        checks["verification"] = result.verification.get("status") == "passed" and all(
-            result.verification.get("checks", {}).get(k) is True for k in ["complete", "decimal_format", "units", "source_parameters", "table_totals"])
+        verified = result.verification.get("checks", {})
+        total_check = (verified.get("ranking_is_subset") is True and "table_totals" in verified
+                       and verified["table_totals"] is None) if ranking else verified.get("table_totals") is True
+        checks["verification"] = result.verification.get("status") == "passed" and total_check and all(
+            verified.get(k) is True for k in ["complete", "decimal_format", "units", "source_parameters"])
     if expected.error_code:
         checks["error_code"] = (result.error or {}).get("code") == expected.error_code
     elif expected.status == "failed":
@@ -119,7 +225,7 @@ def grade(result, expected):
             row.get("complete") is True and any(source.get("kind") == expected.source_kind
                 and contains(source, {key: row["arguments"][key] for key in ["organization_id", "direction_id", "period"] if key in row["arguments"]})
                 and source.get("entity") and source.get("catalog_version") and source.get("semantic_version")
-                and source.get("mandatory_filters") == {"active": True, "movement_kind": "Поступление"}
+                and source_matches_metric(row, source)
                 for source in row.get("sources", []) if isinstance(source, dict)) for row in result.results)
     if expected.no_calculations or expected.status == "needs_clarification":
         checks["no_calculations"] = not result.results and result.plan is None and not any(
@@ -152,10 +258,73 @@ def git_info():
 def code_hash():
     digest = hashlib.sha256()
     for directory in [Path(__file__).parent.parent / name for name in ["agent", "tools", "backend", "services"]]:
-        for path in sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix in {".py", ".md", ".json"}):
+        for path in sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix in {".py", ".md", ".json", ".toml"}):
             digest.update(str(path.relative_to(directory.parent)).encode())
             digest.update(path.read_bytes())
     return digest.hexdigest()
+
+
+ONEC_LIMITS = {"cached": 10, "full": 60}
+
+
+def onec_timing(result, context_seconds):
+    """НФТ-1 относится к завершённому расчёту и учитывает получение контекста."""
+    timing = {"context_seconds": context_seconds, "mode": None, "limit_seconds": None, "within_limit": None}
+    if result.status != "completed" or not result.results:
+        return timing
+    if result.plan and len(result.plan["steps"]) != len(result.results):
+        return timing
+    cached = True
+    for step in result.results:
+        stats = step.get("stats") or {}
+        if type(stats.get("rows")) is not int or stats["rows"] < 0:
+            return timing
+        if step["tool"] in AS_OF_TOOLS:
+            hit = stats.get("cache_hit")
+            if type(hit) not in (int, bool) or hit not in (0, 1):
+                return timing
+            cached = cached and bool(hit)
+        else:
+            # Движения и обороты всегда читаются без кэша срезов.
+            cached = False
+    mode = "cached" if cached else "full"
+    timing.update(mode=mode, limit_seconds=ONEC_LIMITS[mode])
+    if math.isfinite(result.elapsed_seconds) and result.elapsed_seconds > 0:
+        timing["within_limit"] = result.elapsed_seconds <= ONEC_LIMITS[mode]
+    return timing
+
+
+def onec_summary(records):
+    """Время, исходы и доступные счётчики расчётных шагов живого прогона."""
+    completed = [row for row in records if row["result"]["status"] == "completed"]
+    measured = [row for row in completed if row["onec"]["within_limit"] is not None]
+    nfr1 = {"unmeasured": len(completed) - len(measured),
+            "exceeded_cases": [row["run_key"] for row in measured if not row["onec"]["within_limit"]]}
+    for mode, seconds in ONEC_LIMITS.items():
+        group = [row for row in measured if row["onec"]["mode"] == mode]
+        times = sorted(row["result"]["elapsed_seconds"] for row in group)
+        count = sum(row["onec"]["within_limit"] for row in group)
+        nfr1[mode] = {"limit_seconds": seconds, "measured": len(group), "within_limit": count,
+                      "within_limit_rate": count / len(group) if group else None,
+                      "p95_seconds": times[math.ceil(0.95 * len(times)) - 1] if times else None}
+
+    failed = [row for row in records if row["result"]["status"] == "failed"]
+    errors = sum(not row["grade"]["passed"] for row in failed)
+    clarifications = sum(row["result"]["status"] == "needs_clarification" for row in records)
+    # При ошибке граф сохраняет в трассировке уже выполненные шаги. Успешные шаги не дублируем.
+    steps = [step.get("stats") or {} for row in completed for step in row["result"]["results"]]
+    steps.extend((event.get("result") or {}).get("stats") or {} for row in failed
+                 for event in row["result"].get("trace", []) if event.get("event") == "calculation")
+    traffic = {}
+    for field in ("upstream_requests", "upstream_bytes", "rows", "join_rows", "join_pages"):
+        known = [s[field] for s in steps if type(s.get(field)) is int and s[field] >= 0]
+        traffic[field] = {"observed": sum(known) if known else None, "measured_steps": len(known)}
+    return {"nfr1": nfr1, "nfr7": {
+        "clarifications": clarifications, "clarification_rate": clarifications / len(records),
+        "errors": errors, "error_rate": errors / len(records), "expected_rejections": len(failed) - errors,
+        "timeouts": sum((row["result"].get("error") or {}).get("code") == "TIMEOUT" for row in failed),
+        "calculation_steps": len(steps), "traffic": traffic,
+    }}
 
 
 def summarize(records):
@@ -170,7 +339,8 @@ def summarize(records):
         "output_tokens": sum(row["result"]["usage"].get("output_tokens", 0) for row in records),
         "cost_usd": str(sum((Decimal(value) for value in known_costs), Decimal(0))) if known_costs else None,
         "cost_coverage": len(known_costs) / len(records) if records else 0,
-        "failed_cases": [row["run_key"] for row in records if not row["grade"]["passed"]]}
+        "failed_cases": [row["run_key"] for row in records if not row["grade"]["passed"]],
+        **({"onec": onec_summary(records)} if records and all("onec" in row for row in records) else {})}
 
 
 async def evaluate(model, cases, *, settings, output, provider_config, prompt=None, timeout=60, repeat=1, progress=None,
@@ -233,11 +403,13 @@ async def evaluate(model, cases, *, settings, output, provider_config, prompt=No
                 source = make_backend(case)
                 agent = AnalyticsAgent(model, source, settings=settings, prompt=prompt)
                 started = time.monotonic()
+                context_seconds = None
                 request_id = uuid4().hex
                 try:
                     async with asyncio.timeout(timeout):
                         context = await context_for(source, request_id)
-                        remaining = timeout - (time.monotonic() - started)
+                        context_seconds = time.monotonic() - started
+                        remaining = timeout - context_seconds
                         if remaining <= 0:
                             raise TimeoutError
                         result = await agent.arun(case.question, replace(context, timeout_seconds=remaining),
@@ -254,6 +426,8 @@ async def evaluate(model, cases, *, settings, output, provider_config, prompt=No
                           "input": case.model_dump(mode="json", exclude={"expect"}),
                           "expected": case.expect.model_dump(mode="json"), "result": result.model_dump(mode="json"),
                           "category": case.category, "grade": grade(result, case.expect), "backend_calls": source.calls}
+                if backend == "onec":
+                    record["onec"] = onec_timing(result, context_seconds)
                 records.append(record)
                 stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
                 stream.flush()

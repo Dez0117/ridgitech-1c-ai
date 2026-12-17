@@ -28,10 +28,23 @@ class PeriodQuery(MetricQuery):
     period: Period
 
 
+class CashFlowArguments(PeriodQuery):
+    direction_id: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class BalanceArguments(MetricQuery):
+    as_of: AwareDatetime
+    counterparty_ids: list[str] = Field(default_factory=list, max_length=100)
+    group_by: list[str] = Field(default_factory=list, max_length=3)
+
+
 FilterValue = StrictStr | StrictBool | StrictInt
+BALANCE_TOOLS = frozenset({"get_customer_balances", "get_supplier_balances"})
+AS_OF_TOOLS = BALANCE_TOOLS | {"get_cash_balance"}
 BusinessTool = Literal[
     "get_sales_turnovers", "get_top_counterparties",
-    "get_cash_receipts_by_direction", "get_customer_balances",
+    "get_cash_outflows", "get_net_cash_flow", "get_cash_balance",
+    "get_cash_receipts_by_direction", "get_customer_balances", "get_supplier_balances",
 ]
 
 

@@ -99,6 +99,29 @@ services:
       ODATA_PAGE_SIZE: ${ODATA_PAGE_SIZE:-100}
       ODATA_MAX_ROWS: ${ODATA_MAX_ROWS:-5000}
       ODATA_REQUESTS_PER_SECOND: ${ODATA_REQUESTS_PER_SECOND:-2}
+      ODATA_TIMEOUT_SECONDS: ${ODATA_TIMEOUT_SECONDS:-15}
+      ODATA_CONNECT_TIMEOUT_SECONDS: ${ODATA_CONNECT_TIMEOUT_SECONDS:-${ODATA_TIMEOUT_SECONDS:-15}}
+      ODATA_READ_TIMEOUT_SECONDS: ${ODATA_READ_TIMEOUT_SECONDS:-${ODATA_TIMEOUT_SECONDS:-15}}
+      ODATA_WRITE_TIMEOUT_SECONDS: ${ODATA_WRITE_TIMEOUT_SECONDS:-${ODATA_TIMEOUT_SECONDS:-15}}
+      ODATA_POOL_TIMEOUT_SECONDS: ${ODATA_POOL_TIMEOUT_SECONDS:-${ODATA_TIMEOUT_SECONDS:-15}}
+      ODATA_MAX_RETRIES: ${ODATA_MAX_RETRIES:-1}
+      ODATA_RETRY_BACKOFF_SECONDS: ${ODATA_RETRY_BACKOFF_SECONDS:-0.5}
+      ODATA_MAX_CONNECTIONS: ${ODATA_MAX_CONNECTIONS:-4}
+      ONEC_METADATA_TTL_SECONDS: ${ONEC_METADATA_TTL_SECONDS:-900}
+      ONEC_METADATA_REFRESH_SECONDS: ${ONEC_METADATA_REFRESH_SECONDS:-86400}
+      ONEC_SEMANTIC_CATALOG: /app/config/semantic_catalog.toml
+      ONEC_METADATA_STATE_DIR: /app/runs/onec-metadata
+      ONEC_CATALOG_TTL_SECONDS: ${ONEC_CATALOG_TTL_SECONDS:-60}
+      ONEC_BALANCE_TTL_SECONDS: ${ONEC_BALANCE_TTL_SECONDS:-60}
+      ONEC_DIMENSION_SEARCH_LIMIT: ${ONEC_DIMENSION_SEARCH_LIMIT:-20}
+    volumes:
+      - onec_metadata:/app/runs/onec-metadata
+      - type: bind
+        source: ${ONEC_SEMANTIC_CATALOG:-./services/onec_data/semantic_catalog.toml}
+        target: /app/config/semantic_catalog.toml
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:8011:8011"
     restart: unless-stopped
@@ -134,5 +157,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  onec_metadata:
   postgres_data:
   redis_data:
