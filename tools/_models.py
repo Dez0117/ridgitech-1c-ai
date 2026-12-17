@@ -95,6 +95,9 @@ class MetricPolicy(BaseModel):
 
     metric_id: str = Field(min_length=1)
     approval: Literal["approved", "draft", "demo"]
+    unit: str = Field(min_length=1)
+    entity_name: str = Field(min_length=1)
+    relationships: list[dict[str, Any]] = Field(default_factory=list)
     semantic_version: str = Field(min_length=1)
     catalog_version: str = Field(min_length=1)
     supported_tools: list[BusinessTool]

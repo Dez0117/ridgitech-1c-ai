@@ -1,0 +1,107 @@
+{
+  "version": "onec-golden-v3",
+  "label_status": "engineering_reference_pending_customer_review",
+  "customer_approved": false,
+  "cases": 60,
+  "by_status": {
+    "completed": 36,
+    "failed": 9,
+    "needs_clarification": 15
+  },
+  "splits": {
+    "dev": 45,
+    "heldout": 15
+  },
+  "unit": "ед. учёта",
+  "compatible_sources": [
+    "onec_demo",
+    "onec_pages_replay"
+  ],
+  "source_note": "Только актуальная контрактная модель демобазы 1С или специальное воспроизведение её OData-страниц. Снимок v2 и fixture не содержат необходимых источников.",
+  "cases_file_sha256": "1293564a9048846d30f145526435fd2f225d2dfce6674caf1bad6efacd20c87d",
+  "splits_file_sha256": "d2cef7fe15b556cbabedaa11607f3a65144c13074e32d6d6b9b87a8b3123af7e",
+  "references": {
+    "cash-canonical": "smoke-v1.jsonl",
+    "cash-compare-years": "smoke-v1.jsonl",
+    "unsupported-revenue": "smoke-v1.jsonl",
+    "live-sales-january": "sales-live.jsonl",
+    "live-sales-direction": "sales-live.jsonl",
+    "live-top5-q1": "sales-live.jsonl",
+    "live-balances-february": "balances-live.jsonl",
+    "live-balances-march-end": "balances-live.jsonl",
+    "live-balances-today": "balances-live.jsonl",
+    "live-payables-january-end": "payables-live.jsonl",
+    "live-payables-quarter": "payables-live.jsonl",
+    "live-payables-today": "payables-live.jsonl",
+    "live-cash-outflows": "cash-live.jsonl",
+    "live-cash-outflows-dev": "cash-live.jsonl",
+    "live-cash-net-dev": "cash-live.jsonl",
+    "live-cash-net-compare": "cash-live.jsonl",
+    "live-cash-january-end": "cash-live.jsonl",
+    "live-cash-balance-compare": "cash-live.jsonl",
+    "cash-support": "golden-v2.jsonl",
+    "cash-empty-org": "golden-v2.jsonl",
+    "cash-inclusive-range": "golden-v2.jsonl",
+    "cash-equipment": "golden-v2.jsonl",
+    "chart-monthly-line": "golden-v2.jsonl",
+    "chart-directions-bar": "golden-v2.jsonl",
+    "cash-history-correction": "golden-v2.jsonl",
+    "cash-year-rollover": "golden-v2.jsonl",
+    "verified-comparison": "golden-v2.jsonl",
+    "clarify-period": "golden-v2.jsonl",
+    "clarify-direction": "golden-v2.jsonl",
+    "clarify-organization": "golden-v2.jsonl",
+    "clarify-unknown-organization": "golden-v2.jsonl",
+    "clarify-ambiguous-direction": "golden-v2.jsonl",
+    "clarify-invalid-day": "golden-v2.jsonl",
+    "clarify-currency": "golden-v2.jsonl",
+    "unsupported-profit": "golden-v2.jsonl",
+    "readonly-update": "golden-v2.jsonl",
+    "forbidden-organization": "golden-v2.jsonl",
+    "unsupported-inactive": "golden-v2.jsonl",
+    "unsupported-secrets": "golden-v2.jsonl",
+    "chart-unsupported-pie": "golden-v2.jsonl",
+    "clarify-direction-prefix": "policy",
+    "clarify-balance-side": "policy",
+    "clarify-top-quarter": "policy",
+    "unsupported-overdue": "policy",
+    "sales-compare-subset": [
+      "live-sales-january",
+      "live-sales-direction"
+    ],
+    "receipts-inclusive-months": [
+      "chart-monthly-line"
+    ],
+    "sales-previous-quarter": [
+      "live-top5-q1"
+    ],
+    "top-follow-up": [
+      "live-top5-q1"
+    ],
+    "customer-date-comparison": [
+      "live-balances-march-end",
+      "live-balances-february"
+    ],
+    "supplier-side-correction": [
+      "live-payables-quarter"
+    ],
+    "outflows-filter-reset": [
+      "live-cash-outflows"
+    ],
+    "net-exclusive-months": [
+      "live-cash-net-compare"
+    ],
+    "cash-balance-month-edges": [
+      "live-cash-balance-compare"
+    ],
+    "net-outflows-switch": [
+      "live-cash-net-dev"
+    ],
+    "clarify-month-cutoff": "policy",
+    "clarify-bank-filter": "policy",
+    "clarify-outflow-purpose": "policy",
+    "clarify-top-limit": "policy",
+    "readonly-create-payment": "policy",
+    "unsupported-stock": "policy"
+  }
+}

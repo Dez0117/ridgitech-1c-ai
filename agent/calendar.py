@@ -12,6 +12,7 @@ RANGE_BOUND = (
     r"|(?:прошл|предыдущ|текущ|эт)\w*\s+(?:календарн\w*\s+)?месяц\w*)\b"
 )
 RANGE_START = r"\b(?:[сc]|со|от)\s+"
+DAY_RANGE = re.compile(rf"(?<![\w.\-])(\d{{1,2}})\s*[-‐‑–—]\s*(?=\d{{1,2}}\s+{MONTH})")
 COMPARISON = re.compile(r"сравн|сопостав|отлич|разниц")
 DATE_RANGE = re.compile(
     rf"{RANGE_START}(?P<left>{RANGE_BOUND}|\d{{1,2}})(?:\s*г\.)?\s+(?P<connector>по|до)\b"
@@ -45,6 +46,18 @@ def month_number(text):
 
 def parse_date(value):
     return date.fromisoformat(value) if "-" in value else date(*reversed([int(v) for v in value.split(".")]))
+
+
+def invalid_calendar_day(text):
+    """Проверить все явно заданные даты даже при сравнении периодов или раннем отказе модели."""
+    try:
+        for value in re.findall(rf"(?<![\w.])(?:{NUMERIC_DATE})(?!\w)", text):
+            parse_date(value)
+        for day, month, year in re.findall(rf"\b(\d{{1,2}})\s+{MONTH}\s+(20\d{{2}})\b", text.casefold()):
+            date(int(year), month_number(month), int(day))
+    except ValueError:
+        return True
+    return False
 
 
 def resolve_range(text, today, *, full_current_month):
@@ -88,6 +101,8 @@ def resolve_range(text, today, *, full_current_month):
 
 def resolve_period(text, today, *, full_current_month=False):
     text = text.casefold().replace("ё", "е").strip()
+    # «1–15 марта» имеет те же границы, что «с 1 по 15 марта». Иначе виден только последний день.
+    text = DAY_RANGE.sub(r"с \1 по ", text)
     try:
         if COMPARISON.search(text):
             parts = re.split(r"\s+(?:и|против)\s+", text)

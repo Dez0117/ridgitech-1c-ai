@@ -263,7 +263,7 @@ class OneCDataTests(unittest.IsolatedAsyncioTestCase):
         report = await self.check_script("--planner-mode", "tools")
         self.assertEqual(report["planner_mode"], "tools")
         self.assertEqual(report["total_across_checked_organizations"], "0.30")
-        self.assertEqual(report["results"][0]["verification"], {})
+        self.assertEqual(report["results"][0]["verification"]["status"], "passed")
 
     async def test_check_script_rejects_corrupted_integrated_result(self):
         original = check_onec.AgentService.run

@@ -25,6 +25,7 @@ class Balances(FixtureBackend):
     def __init__(self):
         super().__init__()
         self.metrics["demo_balances"]["approval"] = "demo"
+        self.data["organizations"][0]["name"] = "ООО «Демо-Софт»"
         self.data["counterparties"] = [{"id": A, "name": "Альфа"}, {"id": B, "name": "Бета"}]
         for row in self.data["balances"]:
             row["counterparty_id"] = A if row["counterparty_id"] == "demo-a" else B
@@ -153,10 +154,10 @@ def test_balance_tool_rejects_wrong_metric_or_date_before_calculation(question, 
 def test_balance_tool_applies_end_of_day_and_displays_only_confirmed_zero():
     backend = Balances()
     result = run_tools("Дебиторская задолженность на конец дня 30 января 2025", backend, "2025-01-31T00:00:00+03:00")
-    assert result.status == "completed" and "700.00" in result.message and "Альфа" in result.message
+    assert result.status == "completed" and "700,00" in result.message and "Альфа" in result.message
     backend.transform = lambda response: response.data.update(rows=[], total="0.00")
     zero = run_tools("Дебиторская задолженность на сегодня", backend)
-    assert zero.status == "completed" and "Итого 0.00" in zero.message and "данных нет" not in zero.message
+    assert zero.status == "completed" and "Положительных остатков нет" in zero.message and "0,00" in zero.message and "данных нет" not in zero.message
     assert not any("не подтверждает нулевой итог" in warning for warning in zero.warnings)
 
 
@@ -233,7 +234,7 @@ def test_tools_rejects_extra_ids_and_ambiguous_names_before_balance():
 
 
 def test_customer_filter_is_shown_in_answer_and_chart():
-    result = run("Долг покупателей по контрагенту Альфа на сегодня", selections=[selection(customer="Альфа")], chart="bar")
+    result = run("Долг покупателей по контрагенту Альфа на сегодня. Построй диаграмму.", selections=[selection(customer="Альфа")], chart="bar")
     assert result.status == "completed", result
     assert result.results[0]["arguments"]["counterparty_ids"] == [A]
     assert result.results[0]["data"]["total"] == "900.00"
@@ -255,7 +256,7 @@ def test_customer_filter_needs_full_name_or_exact_uuid():
 def test_namesake_buyers_are_distinguishable():
     backend = Balances()
     backend.data["counterparties"][1]["name"] = "Альфа"
-    result = run("Долг покупателей на сегодня по контрагентам", backend=backend, group_by=["counterparty_id"], chart="bar")
+    result = run("Долг покупателей на сегодня по контрагентам на диаграмме", backend=backend, group_by=["counterparty_id"], chart="bar")
     assert result.status == "completed", result
     for key, point in zip((A, B), result.charts[0]["points"], strict=True):
         assert point["label"] == f"Альфа ({key})" and point["label"] in result.message
@@ -264,7 +265,7 @@ def test_namesake_buyers_are_distinguishable():
 def test_no_positive_balances_and_no_source_rows_are_distinct():
     backend = Balances()
     backend.transform = lambda response: response.data.update(rows=[], total="0.00")
-    zero = run("Долг покупателей на сегодня", backend=backend, group_by=["counterparty_id"], chart="bar")
+    zero = run("Долг покупателей на сегодня на диаграмме", backend=backend, group_by=["counterparty_id"], chart="bar")
     assert zero.status == "completed" and not zero.charts, zero
     assert "Положительных остатков нет" in zero.message and "0,00" in zero.message
     assert "не подтверждает нулевой итог" not in zero.message
@@ -288,7 +289,7 @@ def test_no_positive_balances_and_no_source_rows_are_distinct():
 def test_invalid_balance_result_is_not_displayed(damage):
     backend = Balances()
     backend.transform = damage
-    result = run("Долг покупателей на сегодня", backend=backend, group_by=["counterparty_id"], chart="bar")
+    result = run("Долг покупателей на сегодня на диаграмме", backend=backend, group_by=["counterparty_id"], chart="bar")
     assert result.error["code"] == "INVALID_RESULT"
     assert not result.results and not result.charts
 

@@ -9,7 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from tools import BackendError
 from tools._models import BALANCE_TOOLS, BusinessTool
 from tools._sales_terms import CORRECTION as _CORRECTION, QUOTED_NAME as _QUOTED_NAME, matches_phrase, metric_choice
-from .calendar import RANGE_BOUND, DateClarification, monthly, resolve_period
+from .calendar import MONTH, RANGE_BOUND, DateClarification, monthly, resolve_period
+from .grounding import (MONTHLY as _MONTHLY, RECEIPTS, SALES, SALES_RECEIPTS, TOP, TOPIC, active_clauses,
+                        check_selections, dimension_candidates, lookup, name_matches, normalized, period_context,
+                        sales_shape, slash_direction)
+from .policy import currencies
 
 
 class Request(BaseModel):
@@ -35,10 +39,6 @@ class Intent(BaseModel):
     currency: str | None
 
 
-def normalized(text):
-    return " ".join(re.findall(r"\w+", text.casefold().replace("ё", "е")))
-
-
 def user_turns(history):
     """Сохранить границы реплик пользователя и исключить подсказки ассистента."""
     lines = history.splitlines()
@@ -59,9 +59,40 @@ def terminal(message, status="needs_clarification"):
     return {"terminal": {"status": status, "message": message}}
 
 
+_SUBTRACTION = re.compile(r"\b(?:вычесть|вычти|отнять|отними)\b")
+_SAME_PERIOD = re.compile(r"\b(?:тот же|этот же|один и тот же)\s+(месяц|период|квартал|год|день)\b")
+
+
+def same_period_refers_to(text, period):
+    """Например, «за тот же месяц» не может ссылаться на целый квартал."""
+    ref = _SAME_PERIOD.search(text)
+    if not ref or ref[1] == "период":
+        return True
+    first = datetime.fromisoformat(period["start"])
+    last = datetime.fromisoformat(period["end_exclusive"]) - timedelta(days=1)
+    if ref[1] == "день":
+        return first == last
+    if ref[1] == "месяц":
+        return (first.year, first.month) == (last.year, last.month)
+    if ref[1] == "квартал":
+        return first.year == last.year and (first.month - 1) // 3 == (last.month - 1) // 3
+    return first.year == last.year
+
+
+def movement_choice(turns):
+    """Распознать явно заданную разность в нужном порядке, сохранив отборы для отдельной сверки."""
+    choice = metric_choice(turns)
+    if (choice.requested == {"cash_outflows", "cash_receipts_by_direction"}
+            and not choice.excluded and not choice.other_topic
+            and re.search(r"\bиз\s+(?:суммы\s+)?поступлений\b[^.!?]{0,250}\b"
+                          r"(?:вычесть|вычти|отнять|отними)\s+(?:сумму\s+)?(?:выбыти|расход|выплат)", choice.text)):
+        return choice._replace(requested=frozenset({"net_cash_flow"}))
+    return choice
+
+
 def demo_metric_issue(turns, operation, available):
     """Сверить явный выбор пользователя с операцией, в том числе при отключении показателя."""
-    choice = metric_choice(turns)
+    choice = movement_choice(turns)
     if choice.ambiguous:
         return terminal("Уточните, какой один показатель нужно рассчитать.")
     if not choice.requested:
@@ -331,18 +362,8 @@ async def balance_plan_issue(turns, arguments, today, invoke, *, operation="get_
 
 
 def grounded(span, evidence):
-    return bool(span and len(span) <= 500 and normalized(span) in normalized(evidence))
-
-
-def dimension_candidates(result, kind):
-    """Проверить полноту поиска до выбора кандидата или повторного поиска."""
-    if result.get("complete") is not True:
-        topic = {"organization": "организацию", "direction": "направление деятельности", "counterparty": "контрагента"}[kind]
-        raise DateClarification("Поиск по справочнику неполный. Уточните " + topic + " или укажите UUID.")
-    candidates = result["data"]
-    if not isinstance(candidates, list):
-        raise BackendError("INVALID_API_RESPONSE", "Некорректный ответ справочника.")
-    return candidates
+    return bool(span and len(span) <= 500 and normalized(span)
+                and f" {normalized(span)} " in f" {normalized(evidence)} ")
 
 
 _CASH_TOPICS = {"get_cash_outflows", "get_net_cash_flow", "get_cash_balance"}
@@ -371,7 +392,6 @@ _CASH_UNSUPPORTED = re.compile(
     r"|кроме\b|исключ|не\b(?!\s+включ)|за вычетом|без\s+(?!(?:отбора|фильтра|направления)\b)"
     r"|(?:usd|eur|rub|rur|cny|gbp|в\s+[a-z]{3})\b)|[€$₽]"
 )
-_MONTHLY = re.compile(r"по\s+(?:каждому\s+)?месяц|помесяч", re.I)
 
 
 class CashSelection(NamedTuple):
@@ -401,6 +421,9 @@ def cash_direction(text, correction):
         if tail and not _RESET_TAIL.match(tail) and not _BALANCE_DATE.match(tail):
             raise DateClarification("Исключение отдельного направления недоступно. Уточните отбор.")
         return ""
+    if re.search(r"\b(?:по тому же|по прежнему|по этому же|по этому) направлению\b", plain, re.I):
+        # Ссылка на отбор из предыдущей реплики сама по себе не задаёт новое имя.
+        return None
     # В «с января по март» предлог вводит границу периода, а не название направления.
     plain = re.sub(rf"\bпо\s+(?={RANGE_BOUND})", "", plain, flags=re.I)
     marker = re.search(r"\bнаправлени[еюяи]\b(?:\s+деятельности)?"
@@ -453,7 +476,7 @@ def cash_windows(clauses, turns, operation, today):
 
 def cash_topics(clause):
     """Определить показатель независимо от периода и названий из справочника."""
-    choice = metric_choice([clause.text])
+    choice = movement_choice([clause.text])
     topics = set()
     for metric_id in choice.requested:
         tool = "get_" + metric_id
@@ -507,6 +530,8 @@ def cash_selection(turns, operation, today, synonyms=()):
             raise DateClarification("Укажите полное название организации в кавычках или её UUID.")
         if operation == _CASH_BALANCE:
             plain = _ACCOUNT_TOTAL.sub(" ", plain)
+            # «В марте» относится к календарю. «В банке» остаётся неподдерживаемым отбором.
+            plain = re.sub(rf"\bв\s+(?={MONTH})", "", plain)
             if _ACCOUNT_FILTER.search(plain):
                 raise DateClarification("Доступен остаток по всем банковским счетам без отбора по банку, счёту или валюте. Показать его?")
         elif _CASH_PURPOSE.search(plain):
@@ -516,10 +541,69 @@ def cash_selection(turns, operation, today, synonyms=()):
         if direction is None:
             direction = cash_direction(text, clause.correction)
         dates.append(plain)
+    if not direction and any(re.search(r"\bпо (?:тому же|этому же|прежнему|этому) направлению\b", s) for s in dates):
+        raise DateClarification(_DIRECTION_PROMPT)
     if operation == _CASH_BALANCE and (direction or any(_MONTHLY.search(text) for text in dates)):
         raise DateClarification("Остаток денег доступен на дату по всем банковским счетам организации без отбора по направлению.")
     relevant_turns = turns[clauses[-1].turn:]
-    return CashSelection(cash_windows(dates, relevant_turns, operation, today), direction or None, organization)
+    windows = cash_windows(dates, relevant_turns, operation, today)
+    if operation == "get_net_cash_flow":
+        for text in dates:
+            parts = _SUBTRACTION.split(text)
+            if len(parts) == 1:
+                continue
+            # Календарь может приоритизировать одну дату, если другая задана с иной точностью.
+            if (len(parts) != 2 or len(windows) != 1 or not same_period_refers_to(parts[1], windows[0]["period"])
+                    or (_BALANCE_DATE.search(parts[0]) and _BALANCE_DATE.search(_SAME_PERIOD.sub(" ", parts[1])))):
+                raise DateClarification("Чистый поток требует одного периода для поступлений и выбытий. Уточните период.")
+            if re.search(r"\b(?:процент|дол[яию]|половин|удво|умнож|раздел|средн)|%", text):
+                raise DateClarification("Доступна разность поступлений и выбытий. Показать её за один период?")
+            if re.search(r"\bпо\s+(?!этому же направлению|этому направлению|тому же направлению)", parts[1]):
+                raise DateClarification(_DIRECTION_PROMPT)
+    return CashSelection(windows, direction or None, organization)
+
+
+def explicit_net_flow(question, selection, today):
+    """Восстановить только явную формулу с повторной ссылкой на тот же период и отбор."""
+    if not selection.direction or len(selection.windows) != 1:
+        return None
+    names = list(_QUOTED_NAME.finditer(question))
+    if len(names) != 1 or names[0][1] or names[0][2].strip() != selection.direction:
+        return None
+    text = " ".join(_QUOTED_NAME.sub("#", question).casefold().replace("ё", "е").split()).rstrip(" .!?")
+    if movement_choice([question]).requested != {"net_cash_flow"} or not _SUBTRACTION.search(text):
+        return None
+    left, right = _SUBTRACTION.split(text, 1)
+    if not re.fullmatch(r"\s*(?:сумму )?(?:выбытия|выбытий|расходы|расходов|выплаты|выплат) за "
+                        + _SAME_PERIOD.pattern + r" по (?:этому|этому же|тому же) направлению", right):
+        return None
+    if not re.search(r"\bпо (?:направлению )?#", left) or not _BALANCE_DATE.search(left):
+        return None
+    if resolve_period(left, today) != [selection.windows[0]["period"]]:
+        return None
+    return Intent(status="query", message="", metric_id="net_cash_flow", operation="get_net_cash_flow",
+                  requests=[Request(organization_text=selection.organization, direction_text=selection.direction,
+                                    counterparty_text=None, period_text=None, as_of_text=None)],
+                  group_by=[], limit=None, time_grain="none", chart=None, currency=None)
+
+
+def review_cash_terminal(intent, turns, catalog, today, selected) -> Intent | str | None:
+    """Отличить неизвестную метрику от неподдерживаемого отбора и распознанных границ."""
+    choice = movement_choice(turns)
+    if choice.ambiguous or len(choice.requested) != 1:
+        return None
+    metric = next(iter(choice.requested))
+    if metric not in catalog or "get_" + metric not in _CASH_TOPICS:
+        return None
+    selection = cash_selection(turns, "get_" + metric, today)
+    if (selection and selected and metric == "net_cash_flow"
+            and "get_net_cash_flow" in catalog[metric].get("supported_tools", [])):
+        if recovered := explicit_net_flow(turns[-1], selection, today):
+            return recovered
+    if selection and len(selection.windows) > 1 and selected and intent.status == "needs_clarification":
+        return ("Календарь распознал несколько явных границ. Для сравнения сохрани формулировки начала "
+                "и конца периода из вопроса. Даты вычислит код. Если не хватает других параметров, уточни их.")
+    return None
 
 
 async def check_cash_steps(selection, steps, selected_organization_id, invoke, labels):
@@ -531,15 +615,72 @@ async def check_cash_steps(selection, steps, selected_organization_id, invoke, l
         prompt = _DIRECTION_PROMPT if kind == "direction" else "Уточните организацию для расчёта."
         expected = selected_organization_id if kind == "organization" else None
         if name:
-            response = await invoke("resolve_dimension", {"dimension": kind, "query": name})
-            candidates = dimension_candidates(response, kind)
-            exact = [row for row in candidates if name.lower() == row["id"] or normalized(name) == normalized(row["name"])]
-            if len(exact) != 1 or expected and exact[0]["id"] != expected:
+            row = await lookup(kind, name, invoke)
+            if expected and row["id"] != expected:
                 raise DateClarification(prompt)
-            expected = exact[0]["id"]
-            labels.setdefault(kind, {})[expected] = exact[0]["name"]
+            expected = row["id"]
+            labels.setdefault(kind, {})[expected] = row["name"]
         if (kind == "organization" and not expected) or any(row.get(kind + "_id") != expected for row in arguments):
             raise DateClarification(prompt)
+
+
+async def distinguish_organization(intent, turns, selected, invoke):
+    """Исправить смешение ролей только для явно выбранной и проверенной организации."""
+    if not any(request.counterparty_text for request in intent.requests):
+        return intent
+    for turn in reversed(turns):
+        names = list(_ORGANIZATION.finditer(turn))
+        if not names:
+            continue
+        if len(names) != 1 or _PARTY_ROLE.search(_ORGANIZATION.sub(" ", turn)):
+            return intent
+        organization = _QUOTED_NAME.search(names[0][0]) or _PARTY_UUID.search(names[0][0])
+        if organization is None:
+            return intent
+        text = organization[0]
+        if not all(name_matches("organization", r.counterparty_text or "", {"name": text, "id": selected})
+                   for r in intent.requests):
+            return intent
+        row = await lookup("organization", text, invoke)
+        if row["id"] != selected:
+            raise DateClarification("Организация в вопросе отличается от выбранной. Уточните организацию.")
+        return intent.model_copy(update={"requests": [r.model_copy(update={"counterparty_text": None})
+                                                    for r in intent.requests]})
+    return intent
+
+
+async def sales_receipts_issue(turns, steps, selected_organization_id, today, invoke, *, resolved=None):
+    """Общая проверка обеих схем планирования до вызова расчётного инструмента."""
+    operation = steps[0]["tool"]
+    if any(step["tool"] != operation for step in steps):
+        return terminal("Уточните один вид расчёта для всех шагов сравнения.")
+    clauses = active_clauses(balance_clauses(turns), operation)
+    args = [step["arguments"] for step in steps]
+    try:
+        if not clauses:
+            return terminal("Уточните, какой показатель нужно рассчитать.")
+        text = _QUOTED_NAME.sub(" ", clauses[-1].text)
+        if re.search(r"\b(?:кроме|исключ\w*|без\s+(?:ндс|направления\s+\w+)|за вычетом|"
+                     r"поквартально|по (?:товар|склад|менеджер|договор|дн|недел|квартал|регион|подразделени|организациям))", text, re.I):
+            return terminal("Запрошенный отбор или разрез недоступен. Уточните параметры расчёта.")
+        limit, groups = sales_shape(clauses)
+        if operation == TOP:
+            if limit is None or any(row["limit"] != limit for row in args) or "direction_id" in groups:
+                return terminal("Уточните размер топа контрагентов и параметры рейтинга.")
+        elif limit is not None or any(set(row.get("group_by", [])) != groups for row in args):
+            return terminal("Уточните, нужен общий итог, разбивка по направлениям или контрагентам либо рейтинг.")
+        periods = period_context(clauses, today, legacy=resolved is None)
+        if not periods:
+            return terminal("За какой период нужно выполнить расчёт?")
+        if any(_MONTHLY.search(clause.text) for clause in clauses):
+            periods = [piece for period in periods for piece in monthly(period)]
+        keys = [(row["period"]["start"], row["period"]["end_exclusive"]) for row in args]
+        if list(dict.fromkeys(keys)) != [(p["start"], p["end_exclusive"]) for p in periods]:
+            return terminal("Даты или порядок периодов в плане не совпадают с вопросом. Уточните периоды сравнения.")
+        await check_selections(clauses, args, operation == RECEIPTS, selected_organization_id, invoke, resolved or {})
+    except DateClarification as exc:
+        return terminal(str(exc))
+    return None
 
 
 async def assemble(intent, *, catalog, invoke, question, history, today, timezone, selected_organization_id):
@@ -550,9 +691,16 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
         return terminal("Запрошенный показатель пока не подключён к выбранному источнику данных.", "unsupported")
     if re.search(r"кругов\w*\s+(?:диаграм|график)", question, re.I):
         return terminal("Сейчас доступны линейные и столбчатые диаграммы. Какой график выбрать?")
-    if intent.currency and normalized(intent.currency) != normalized(definition.get("unit", "")):
+    unit = definition.get("unit", "")
+    if intent.currency and normalized(intent.currency) != normalized(unit) and not (
+            currencies(intent.currency) and currencies(intent.currency) == currencies(unit)):
         return terminal("Валюта источника не подтверждена или отличается от запрошенной. Доступны значения в "
                         + definition.get("unit", "единицах источника") + ". Уточните требуемую валюту.")
+    if (intent.operation == RECEIPTS and intent.group_by == ["direction_id"]
+            and _MONTHLY.search(question) and all(r.direction_text for r in intent.requests)
+            and not re.search(r"по направлениям|в разрезе направлений", question, re.I)):
+        # Конкретное направление уже проверяется в каждом шаге. Помесячность даёт календарь.
+        intent = intent.model_copy(update={"group_by": []})
     if not set(intent.group_by) <= set(definition.get("allowed_group_by", [])):
         return terminal("Запрошенный разрез пока не поддерживается определением этой метрики.", "unsupported")
     turns = [*user_turns(history), question]
@@ -560,7 +708,8 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
         cash = cash_selection(turns, intent.operation, today, definition.get("synonyms", []))
     except DateClarification as exc:
         return terminal(str(exc))
-    if definition.get("approval") == "demo":
+    semantic_metric = definition.get("approval") == "demo" or bool(definition.get("semantic_digest"))
+    if semantic_metric or intent.operation in SALES_RECEIPTS:
         issue = demo_metric_issue(turns, intent.operation, catalog)
         if issue:
             return issue
@@ -571,8 +720,8 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
             return terminal("Уточните даты и число сравниваемых периодов.")
         if intent.time_grain == "month" and (intent.operation == _CASH_BALANCE or not _MONTHLY.search("\n".join(turns))):
             return terminal("Уточните, нужна ли помесячная разбивка движений денежных средств.")
-    demo_balance = intent.operation in BALANCE_TOOLS and definition.get("approval") == "demo"
-    if demo_balance:
+    semantic_balance = intent.operation in BALANCE_TOOLS and semantic_metric
+    if semantic_balance:
         if intent.limit is not None or intent.time_grain != "none" or any(r.direction_text for r in intent.requests):
             return terminal("Для задолженности доступны только срез на дату и группировка по контрагентам.", "unsupported")
         issue = balance_metric_issue(turns, grouped=bool(intent.group_by), operation=intent.operation)
@@ -580,6 +729,8 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
             return issue
         try:
             cutoffs = balance_cutoffs(turns, today)
+            if selected_organization_id:
+                intent = await distinguish_organization(intent, turns, selected_organization_id, invoke)
             filters = [request.counterparty_text for request in intent.requests]
             party = await balance_counterparty(turns, filters, invoke)
             if party and any(span.casefold() != party["id"] and counterparty_name(span) != counterparty_name(party["name"])
@@ -589,7 +740,21 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
             return terminal(str(exc))
         if len(cutoffs) > 1 and len(cutoffs) != len(intent.requests):
             return terminal("Уточните даты сравнения задолженности.")
-    if intent.operation in {"get_sales_turnovers", "get_top_counterparties"}:
+    if intent.operation in SALES_RECEIPTS:
+        try:
+            clauses = active_clauses(balance_clauses(turns), intent.operation)
+            size, groups = sales_shape(clauses)
+        except DateClarification as exc:
+            return terminal(str(exc))
+        if intent.operation == RECEIPTS and (intent.limit is not None or groups or size is not None):
+            return terminal("Уточните направление. Рейтинг и разбивка для поступлений недоступны.")
+        if intent.operation == TOP and size is None and intent.limit is None and not intent.group_by and (
+                SALES in definition["supported_tools"] and metric_choice(turns).requested == {"sales_turnovers"}):
+            # Вопрос о продажах без рейтинга и без размера выборки требует полного итога.
+            intent = intent.model_copy(update={"operation": SALES})
+        if intent.operation == TOP and size is not None and intent.limit is None:
+            intent = intent.model_copy(update={"limit": size})
+    if intent.operation in {SALES, TOP}:
         if intent.operation == "get_top_counterparties":
             if intent.group_by not in ([], ["counterparty_id"]):
                 return terminal("Рейтинг доступен только по контрагентам. Можно выбрать одно направление.", "unsupported")
@@ -601,10 +766,9 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
         return terminal("Уточните параметры запроса.")
     evidence = "\n".join(turns)
     explicit_periods = None
-    date_hint = re.search(r"20\d{2}|\d{1,2}\.\d{1,2}|январ|феврал|март|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр|квартал|месяц|сегодня|вчера|последн\w*\s+\d+", question, re.I)
-    if date_hint and not demo_balance and not cash:
+    if intent.operation in SALES_RECEIPTS:
         try:
-            explicit_periods = resolve_period(question, today)
+            explicit_periods = period_context(clauses, today)
         except DateClarification as exc:
             return terminal(str(exc))
     labels = {"organization": {}, "direction": {}, "counterparty": {}}
@@ -612,29 +776,13 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
 
     async def resolve(kind, span):
         key = (kind, span)
-        if key in resolved:
-            return resolved[key]
-        if not grounded(span, evidence):
-            raise DateClarification({"organization": "Уточните организацию.", "direction": "Уточните направление деятельности.",
-                                     "counterparty": "Уточните контрагента."}[kind])
-        result = await invoke("resolve_dimension", {"dimension": kind, "query": span})
-        candidates = dimension_candidates(result, kind)
-        if not candidates:
-            words = [word for word in normalized(span).split() if len(word) >= 4 and word not in {"организация", "направление"}]
-            if words:
-                result = await invoke("resolve_dimension", {"dimension": kind, "query": max(words, key=len)[:4]})
-                candidates = dimension_candidates(result, kind)
-                exact = [row for row in candidates if normalized(row["name"]).removeprefix("ооо ") == normalized(span).removeprefix("ооо ")]
-                if kind == "counterparty" or len(exact) == 1:
-                    candidates = exact
-        if len(candidates) != 1:
-            topic = {"organization": "организацию", "direction": "направление деятельности", "counterparty": "контрагента"}[kind]
-            options = ", ".join(row.get("name", "") for row in candidates[:5])
-            raise DateClarification("Уточните " + topic + (": найдено несколько вариантов - " + options + "." if candidates else ": объект не найден."))
-        row = candidates[0]
-        labels[kind][row["id"]] = row["name"]
-        resolved[key] = row["id"]
-        return row["id"]
+        if key not in resolved:
+            if not grounded(span, evidence):
+                raise DateClarification(f"Уточните {TOPIC[kind]}.")
+            row = await lookup(kind, span, invoke)
+            labels[kind][row["id"]] = row["name"]
+            resolved[key] = row
+        return resolved[key]["id"]
 
     steps = []
     organization = selected_organization_id
@@ -650,8 +798,8 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
                 return terminal("Уточните одну организацию для этого запроса.")
             organization = current_org
             if organization not in labels["organization"]:
-                lookup = await invoke("resolve_dimension", {"dimension": "organization", "query": organization})
-                known = [row for row in dimension_candidates(lookup, "organization") if row.get("id") == organization]
+                response = await invoke("resolve_dimension", {"dimension": "organization", "query": organization})
+                known = [row for row in dimension_candidates(response, "organization") if row["id"] == organization]
                 if known:
                     labels["organization"][organization] = known[0]["name"]
             args = {"metric_id": intent.metric_id, "organization_id": organization}
@@ -661,14 +809,17 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
                         return terminal("Остаток денег доступен только по организации. Уточните отбор.")
                     args["direction_id"] = await resolve("direction", request.direction_text)
             elif intent.operation == "get_cash_receipts_by_direction":
-                if not request.direction_text:
+                direction = request.direction_text
+                if len(intent.requests) == 1 and (complete_name := slash_direction(question)):
+                    direction = complete_name
+                if not direction:
                     return terminal("По какому направлению деятельности нужно посчитать поступления?")
-                args["direction_id"] = await resolve("direction", request.direction_text)
+                args["direction_id"] = await resolve("direction", direction)
             elif request.direction_text:
                 if "direction_id" not in definition.get("allowed_filters", []):
                     return terminal("Фильтр по направлению для этой метрики пока не подключён.", "unsupported")
                 args["filters"] = {"direction_id": await resolve("direction", request.direction_text)}
-            if demo_balance and party:
+            if semantic_balance and party:
                 args["counterparty_ids"] = [party["id"]]
                 labels["counterparty"][party["id"]] = party["name"]
             elif request.counterparty_text:
@@ -686,7 +837,7 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
             if cash:
                 windows = cash.windows if len(intent.requests) == 1 else [cash.windows[index]]
                 variants = [{**args, **window} for window in windows]
-            elif demo_balance:
+            elif semantic_balance:
                 span = request.as_of_text or request.period_text
                 if not grounded(span, evidence):
                     return terminal("На какую дату нужна задолженность?")
@@ -706,18 +857,16 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
                 args["as_of"] = point.isoformat()
                 variants = [args]
             else:
-                if not grounded(request.period_text, evidence) and not explicit_periods:
-                    return terminal("За какой период нужно выполнить расчёт?")
-                periods = (resolve_period(request.period_text, today) if grounded(request.period_text, evidence)
-                           else explicit_periods)
-                if explicit_periods:
-                    if len(intent.requests) == 1 or len(explicit_periods) == 1:
-                        periods = explicit_periods
-                    elif any(period not in explicit_periods for period in periods):
+                if explicit_periods and (len(intent.requests) == 1 or len(explicit_periods) == 1):
+                    periods = explicit_periods
+                else:
+                    if not grounded(request.period_text, evidence):
+                        return terminal("За какой период нужно выполнить расчёт?")
+                    periods = resolve_period(request.period_text, today)
+                    if explicit_periods and any(period not in explicit_periods for period in periods):
                         return terminal("Уточните периоды сравнения: параметры не соответствуют датам вопроса.")
-                monthly_in_question = re.search(r"по\s+(?:каждому\s+)?месяц|помесяч", question, re.I)
-                if intent.time_grain == "month" or monthly_in_question:
-                    if not re.search(r"по\s+(?:каждому\s+)?месяц|помесяч", evidence, re.I):
+                if intent.time_grain == "month" or _MONTHLY.search(question):
+                    if not _MONTHLY.search(evidence):
                         return terminal("Уточните, нужна ли разбивка по месяцам.")
                     periods = [piece for period in periods for piece in monthly(period)]
                 variants = [{**args, "period": period} for period in periods]
@@ -729,6 +878,11 @@ async def assemble(intent, *, catalog, invoke, question, history, today, timezon
             return terminal("Сузьте период или число сравнений: допускается до восьми расчётных шагов.")
         if cash:
             await check_cash_steps(cash, steps, selected_organization_id, invoke, labels)
+        elif intent.operation in SALES_RECEIPTS:
+            issue = await sales_receipts_issue(turns, steps, selected_organization_id, today, invoke,
+                                               resolved=resolved)
+            if issue:
+                return issue
     except DateClarification as exc:
         return terminal(str(exc))
     plan = {"metric_id": intent.metric_id, "organization_id": organization,

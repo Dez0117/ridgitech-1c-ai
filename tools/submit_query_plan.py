@@ -12,6 +12,7 @@ class Arguments(BaseArguments):
 def accepted(runtime):
     return {"data": {"status": "accepted", "plan_id": runtime.plan_id,
                      "metric_approval": runtime.plan_approval, "metric_synonyms": runtime.plan_synonyms,
+                     "definition": runtime.plan_definition,
                      "plan": {**runtime.plan, "steps": list(runtime.steps.values())}}}
 
 
@@ -25,6 +26,8 @@ async def execute(runtime, args: Arguments):
             raise BackendError("PLAN_ALREADY_ACCEPTED", "В этом запросе уже принят другой план.")
         runtime.check_scope(payload)
         response = await runtime.read("get_metric_definition", {"metric_id": plan.metric_id})
+        if response.get("complete") is not True:
+            raise BackendError("INCOMPLETE_DATA", "Определение метрики получено не полностью.")
         definition = response["data"]
         if not isinstance(definition, dict) or definition.get("metric_id") != plan.metric_id:
             raise BackendError("INVALID_DEFINITION", "API вернул определение другой метрики.")
@@ -68,6 +71,7 @@ async def execute(runtime, args: Arguments):
             steps[step.step_id] = {**step.model_dump(mode="json"), "arguments": normalized}
         identity = {"request_id": runtime.context.request_id, "base_id": runtime.context.base_id, "plan": payload}
         runtime.plan_id = hashlib.sha256(canonical(identity).encode()).hexdigest()[:24]
+        runtime.plan_definition = definition
         runtime.plan = payload
         runtime.plan_approval = definition["approval"]
         runtime.plan_synonyms = list(definition.get("synonyms", []))

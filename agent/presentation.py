@@ -3,26 +3,21 @@ import re
 from collections import Counter
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from itertools import combinations
 from uuid import UUID
 
 from services.onec_data.models import (
     BALANCE_METRICS, BALANCE_REGISTERS, CASH_BALANCE, CASH_BALANCE_METRIC_ID,
-    MOVEMENTS, NET_FLOW_METRIC_ID, OUTFLOWS_METRIC_ID,
+    CATALOGS, MOVEMENTS, NET_FLOW_METRIC_ID, OUTFLOWS_METRIC_ID,
 )
-from tools._runtime import semantic_source_fields
+from tools._runtime import canonical, semantic_source_fields
+from .explanation import CASH_METHODS, explanation, visible_warnings
 
 
 TITLES = {"get_cash_receipts_by_direction": "Поступления денег", "get_sales_turnovers": "Обороты продаж",
           "get_top_counterparties": "Топ контрагентов по обороту продаж", "get_customer_balances": "Задолженность покупателей",
           "get_supplier_balances": "Задолженность перед поставщиками", "get_cash_outflows": "Расходы денежных средств",
           "get_net_cash_flow": "Чистый денежный поток", "get_cash_balance": "Остаток денежных средств"}
-
-CASH_METHODS = {
-    "get_cash_outflows": "Сумма активных движений с видом «Выбытие» за период.",
-    "get_net_cash_flow": "Поступления минус выбытия за период. Учитываются только активные движения.",
-    "get_cash_balance": "Срез на начало дня по Москве. Суммируются остатки по всем банковским счетам с учётом знака.",
-}
-
 
 def cash_source_matches(record, source):
     """Проверить регистр и параметры 1С независимо от полученных сумм."""
@@ -107,7 +102,7 @@ def verify_sales(record):
                 raise ValueError("Нарушена сортировка рейтинга")
             previous = value, key
     for source in record["sources"]:
-        if source.get("filters") != filters:
+        if canonical(source.get("filters")) != canonical(filters):
             raise ValueError("Фильтры продаж не соответствуют плану")
         if source.get("kind") != "synthetic" and (
                 source.get("group_by") != groups or source.get("limit") != args.get("limit")):
@@ -160,68 +155,163 @@ def verify_balances(record):
             raise ValueError("Сумма задолженности по контрагентам расходится с итогом")
 
 
-def verify_results(plan, records, catalog):
+def _verify_joins(record, source, definition):
+    """Сверить фактическое обогащение строк с картой связей и счётчиками API."""
+    groups = group_fields(record) if record["data"]["rows"] else []
+    expected = {CATALOGS[group.removesuffix("_id")] for group in groups}
+    for group in groups:
+        name = group.removesuffix("_id") + "_name"
+        if any(not isinstance(row.get(name), str) or not row[name].strip() for row in record["data"]["rows"]):
+            raise ValueError("Отсутствует название группы из справочника")
+    joins = source.get("joins", [])
+    if not isinstance(joins, list) or len(joins) != len(expected):
+        raise ValueError("Неполная информация о связях результата")
+    links = {item["target"]: item for item in definition["relationships"]}
+    stats = record["stats"]
+    joined_rows = joined_pages = 0
+    for join in joins:
+        if not isinstance(join, dict) or join.get("entity") not in expected:
+            raise ValueError("Посторонняя или повторная связь")
+        entity = join["entity"]
+        expected.remove(entity)
+        link = links.get(entity)
+        method = "catalog_cache" if entity == CATALOGS["direction"] else "client_side_join"
+        if (not link or join.get("method") != method or join.get("from") != link["from_key"]
+                or join.get("to") != link["to_key"]):
+            raise ValueError("Связь не соответствует справочнику метрики")
+        if method == "client_side_join":
+            joined_rows, joined_pages = join.get("rows"), join.get("pages")
+            if (type(joined_rows) is not int or type(joined_pages) is not int
+                    or not 0 <= joined_rows <= len(record["data"]["rows"])
+                    or joined_pages < 0 or (joined_rows and not joined_pages)):
+                raise ValueError("Некорректный объём справочника")
+    if (type(stats.get("join_rows", 0)) is not int or type(stats.get("join_pages", 0)) is not int
+            or stats.get("join_rows", 0) != joined_rows or stats.get("join_pages", 0) != joined_pages):
+        raise ValueError("Расхождение статистики соединения")
+
+
+def _cross_check_sales(records):
+    """Сверить отдельные расчёты одного среза, когда оба уже входят в план."""
+    def ranked_values(record):
+        return [(Decimal(row["value"]).copy_negate(), row["counterparty_id"]) for row in record["data"]["rows"]]
+
+    pairs = []
+    sales = [r for r in records if r["tool"] in {"get_top_counterparties", "get_sales_turnovers"}]
+    for left, right in combinations(sales, 2):
+        a, b = left["arguments"], right["arguments"]
+        if a["period"] != b["period"] or a.get("filters", {}) != b.get("filters", {}):
+            continue
+        # Организацию, источник, версии и единицу уже сверили с единым планом.
+        if left["stats"]["rows"] != right["stats"]["rows"]:
+            raise ValueError("Не совпало число движений одного среза")
+        if not left["stats"]["rows"]:
+            continue
+        if Decimal(left["data"]["total"]) != Decimal(right["data"]["total"]):
+            raise ValueError("Общие обороты по одному отбору расходятся")
+        top, full = (left, right) if left["tool"] == "get_top_counterparties" else (right, left)
+        if (top["tool"] == "get_top_counterparties" and full["tool"] == "get_sales_turnovers"
+                and group_fields(full) == ["counterparty_id"]):
+            if ranked_values(top) != sorted(ranked_values(full))[:top["arguments"]["limit"]]:
+                raise ValueError("Рейтинг не соответствует полной группировке по контрагентам")
+        pairs.append([left["step_id"], right["step_id"]])
+    return pairs
+
+
+def verify_results(plan, records, catalog, *, base_id=None):
     checks = {"complete": True, "decimal_format": True, "units": True, "source_parameters": True, "table_totals": True}
-    if len(records) != len(plan["steps"]):
+    if not records or len(records) != len(plan["steps"]) or len({r.get("step_id") for r in records}) != len(records):
         raise ValueError("Отсутствуют результаты шагов")
-    units = set()
-    for record in records:
+    definition = catalog[plan["metric_id"]]
+    if any(definition[key] != plan[key] for key in ("metric_id", "catalog_version", "semantic_version")):
+        raise ValueError("Версия определения отличается от принятого плана")
+    source_fields = semantic_source_fields(definition)
+    origins = set()
+    for step, record in zip(plan["steps"], records, strict=True):
+        if (any(record.get(key) != step[key] for key in ("step_id", "tool"))
+                or not isinstance(record.get("arguments"), dict)
+                or canonical(record.get("arguments")) != canonical(step["arguments"])
+                or record["tool"] not in definition["supported_tools"]
+                or any(record["arguments"].get(key) != plan[key] for key in ("metric_id", "organization_id"))):
+            raise ValueError("Результат не соответствует шагу принятого плана")
         if record.get("complete") is not True:
             raise ValueError("Неполная выборка")
         data, args = record["data"], record["arguments"]
         if not isinstance(data, dict):
             raise ValueError("Некорректный результат")
-        definition = catalog[args["metric_id"]]
         rows = data.get("rows")
-        if (not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows)
+        if ("total" not in data or not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows)
                 or not isinstance(data.get("unit"), str) or not data["unit"]):
             raise ValueError("Некорректная таблица/единица")
         if data["unit"] != definition["unit"]:
             raise ValueError("Единица не соответствует определению метрики")
-        units.add(data["unit"])
         values = [row.get("value") for row in rows] + ([data["total"]] if data.get("total") is not None else [])
-        if any(not isinstance(value, str) or not re.fullmatch(r"-?\d{1,28}(\.\d{1,6})?", value, re.ASCII) for value in values):
+        if any(not isinstance(value, str) or not re.fullmatch(r"-?\d{1,28}(\.\d{1,2})?", value, re.ASCII) for value in values):
             raise ValueError("Неточные числовые значения")
-        balance = record["tool"] in BALANCE_METRICS and definition.get("approval") == "demo"
-        if not balance and not rows and data.get("total") is not None:
-            raise ValueError("Пустая выборка выдана за ноль")
+        stats = record.get("stats")
+        if (not isinstance(stats, dict) or type(stats.get("rows")) is not int or stats["rows"] < len(rows)
+                or stats.get("truncated") or (source_fields and (type(stats.get("pages")) is not int or stats["pages"] < 1))):
+            raise ValueError("Некорректное число исходных строк или неполный результат")
+        balance = record["tool"] in BALANCE_METRICS and (
+            args["metric_id"] in BALANCE_REGISTERS or definition.get("approval") == "demo")
+        if not balance and not rows and (data["total"] is not None or stats["rows"]):
+            raise ValueError("Пустой результат не соответствует числу строк или итогу")
         if rows and data.get("total") is None:
             raise ValueError("Нет итога")
-        if not balance and rows and record["tool"] != "get_top_counterparties":
+        ranking = record["tool"] == "get_top_counterparties"
+        # Если групп меньше лимита или у каждой исходной строки своя группа, виден весь оборот.
+        if not balance and rows and (not ranking or len(rows) < args["limit"] or len(rows) == stats["rows"]):
             with localcontext() as context:
                 context.prec = 50
                 if sum((Decimal(row["value"]) for row in rows), Decimal(0)) != Decimal(data["total"]):
                     raise ValueError("Сумма таблицы расходится с итогом")
-        if record["tool"] == "get_top_counterparties":
+        if ranking:
             checks["ranking_is_subset"] = True
             checks["table_totals"] = None  # Общий оборот включает строки за пределами top-N.
-        stats = record.get("stats")
-        if not isinstance(stats, dict) or type(stats.get("rows")) is not int or stats["rows"] < len(rows):
-            raise ValueError("Некорректное число исходных строк")
         sources = record.get("sources", [])
         if not isinstance(sources, list) or not sources:
             raise ValueError("Отсутствуют источники")
-        # Сверяем также с каталогом, который агент получил до построения плана.
-        source_fields = semantic_source_fields(definition)
+        # Каждый текущий расчёт работает с единственным регистром. Справочники указаны в joins.
+        if source_fields and len(sources) != 1:
+            raise ValueError("Ожидался один первичный источник 1С на шаг")
         for source in sources:
-            if not isinstance(source, dict):
+            if not isinstance(source, dict) or source.get("kind") not in {"odata", "synthetic"}:
                 raise ValueError("Источник неструктурирован")
+            origins.add((source["kind"], source.get("base_id")))
             for key in ["organization_id", "direction_id", "period", "as_of"]:
-                if key in args and source.get(key) != args[key]:
+                if source.get(key) != args.get(key):
                     raise ValueError("Источник не соответствует плану")
             if (source.get("catalog_version") != plan["catalog_version"] or
                     source.get("semantic_version") != plan["semantic_version"] or
                     not source_fields.items() <= source.items() or
                     source.get("entity") != definition["entity_name"] or
-                    source.get("mandatory_filters") != definition["required_filters"]):
+                    canonical(source.get("mandatory_filters")) != canonical(definition["required_filters"])):
                 raise ValueError("Источник не соответствует определению метрики")
+            if source_fields:
+                if (source["kind"] != "odata" or any(
+                        not isinstance(source.get(k), str) or not source[k].strip()
+                        for k in ("base_id", "retrieved_at", "aggregation"))
+                        or (base_id is not None and source["base_id"] != base_id)
+                        or source.get("function") != definition.get("function")
+                        or ("cache_hit" in stats and (type(stats["cache_hit"]) is not int
+                            or stats["cache_hit"] not in (0, 1) or source.get("cache_hit") is not bool(stats["cache_hit"])))
+                        or (ranking and source.get("order_by") != ["value desc", "counterparty_id asc"])):
+                    raise ValueError("Неполные или неверные параметры источника 1С")
+                _verify_joins(record, source, definition)
         if record["tool"] in {"get_sales_turnovers", "get_top_counterparties"}:
             verify_sales(record)
-        if balance:
+        elif record["tool"] in CASH_METHODS:
+            verify_cash(plan, record)
+        elif record["tool"] == "get_cash_receipts_by_direction" and rows:
+            if len(rows) != 1 or any(rows[0].get(key) != args[key] for key in ("organization_id", "direction_id")
+                                     if source_fields or key in rows[0]):
+                raise ValueError("Итог поступлений не соответствует отбору")
+        elif balance:
             verify_balances(record)
-    if len(units) > 1:
-        raise ValueError("Смешаны единицы измерения")
-    return {"status": "passed", "checks": checks}
+    if len(origins) != 1:
+        raise ValueError("В одном плане смешаны источники разных баз")
+    pairs = _cross_check_sales(records)
+    checks["cross_step_totals"] = True if pairs else None
+    return {"status": "passed", "checks": checks, "compared_steps": pairs}
 
 
 def number(value):
@@ -229,7 +319,7 @@ def number(value):
 
 
 def label(kind, key, labels):
-    return labels.get(kind, {}).get(key, key)
+    return (labels.get(kind) or {}).get(key) or key
 
 
 def counterparty_labels(rows, names=None) -> dict[str, str]:
@@ -245,8 +335,14 @@ def counterparty_labels(rows, names=None) -> dict[str, str]:
 
 
 def _display_labels(records, labels):
+    labels = labels or {}
+    directions = dict(labels.get("direction") or {})
+    for record in records:
+        for source in record.get("sources", []):
+            if source.get("direction_id") and source.get("direction_name"):
+                directions.setdefault(source["direction_id"], source["direction_name"])
     rows = (row for record in records for row in record["data"]["rows"])
-    return {**labels, "counterparty": counterparty_labels(rows, labels.get("counterparty"))}
+    return {**labels, "direction": directions, "counterparty": counterparty_labels(rows, labels.get("counterparty"))}
 
 
 def period_label(arguments):
@@ -281,12 +377,13 @@ def selected_labels(args, labels):
     return selected
 
 
-def answer(plan, records, comparisons, labels, warnings):
+def answer(plan, records, comparisons, labels, warnings, *, verification=None):
     labels = _display_labels(records, labels)
     sections = []
-    for record in records:
+    for position, record in enumerate(records, 1):
         data, args = record["data"], record["arguments"]
-        lines = ["**" + TITLES[record["tool"]] + "**",
+        header = f"{position}. " if len(records) > 1 else ""
+        lines = ["**" + header + TITLES[record["tool"]] + "**",
                  "Организация: " + label("organization", args["organization_id"], labels)]
         for field, name in selected_labels(args, labels).items():
             lines.append(("Направление: " if field == "direction_id" else "Контрагент: ") + name)
@@ -295,17 +392,11 @@ def answer(plan, records, comparisons, labels, warnings):
         if balance or record["tool"] == "get_cash_balance":
             lines.append("Срез на начало дня по Москве — " + period_label(args)
                          + ". Эта граница соответствует концу предыдущего дня.")
-            if balance:
-                lines.append("Суммируются положительные остатки по договорам без зачёта отрицательных остатков.")
-            else:
-                lines.append("Суммируются остатки по всем банковским счетам организации с учётом знака.")
         else:
             lines.append("Период: " + period_label(args))
-            if record["tool"] in CASH_METHODS:
-                lines.append(CASH_METHODS[record["tool"]])
-                if record["tool"] == "get_net_cash_flow" and data["rows"]:
-                    lines.append("Поступления — " + number(data["inflows"]) + ", выбытия — " + number(data["outflows"])
-                                 + " " + data["unit"] + ".")
+            if record["tool"] == "get_net_cash_flow" and data["rows"]:
+                lines.append("Поступления — " + number(data["inflows"]) + ", выбытия — " + number(data["outflows"])
+                             + " " + data["unit"] + ".")
         groups = group_fields(record)
         if (balance or record["tool"] == "get_cash_balance") and data.get("total") is None:
             lines.append("На дату среза записей нет. Отсутствие строк не подтверждает нулевой итог.")
@@ -320,9 +411,9 @@ def answer(plan, records, comparisons, labels, warnings):
             if groups:
                 lines += (["", "| Место | Контрагент | Оборот |", "|---:|---|---:|"] if ranking
                           else ["", "| Объект | Значение |", "|---|---:|"])
-                for position, row in enumerate(data["rows"], 1):
+                for rank, row in enumerate(data["rows"], 1):
                     name = row_label(row, labels, groups).replace("|", "\\|")
-                    prefix = f"| {position} " if ranking else ""
+                    prefix = f"| {rank} " if ranking else ""
                     lines.append(prefix + "| " + name + " | " + number(row["value"]) + " |")
         sections.append("\n".join(lines) if groups and data["rows"] else "\n\n".join(lines))
     for comparison in comparisons:
@@ -330,16 +421,9 @@ def answer(plan, records, comparisons, labels, warnings):
                  else "Разница первого и второго результатов")
         sections.append(title + ": **" + number(comparison["delta"]) + " " + comparison["unit"]
                         + "**" + (" (" + comparison["percent"] + "%)." if comparison["percent"] is not None else ". Процент к нулевой базе не определён."))
-    entities = list(dict.fromkeys(source["entity"] for record in records for source in record.get("sources", []) if source.get("entity")))
-    if entities:
-        sections.append("Источники: " + ", ".join(entities) + ". Параметры и точные фильтры сохранены в источниках результата.")
-    verification = "Проверены полнота результата, единицы и параметры источников."
-    if any(record["tool"] == "get_top_counterparties" for record in records):
-        verification += " Для top-N сумма выбранных строк не сверялась с общим оборотом: список ограничен."
-    elif all(record["data"]["rows"] for record in records):
-        verification += " Сумма строк таблицы совпадает с итогом."
-    sections.append(verification)
-    sections.extend("> " + warning for warning in warnings)
+    if details := explanation(records, verification):
+        sections.append(details)
+    sections.extend("> " + warning for warning in visible_warnings(warnings))
     return "\n\n".join(sections)
 
 

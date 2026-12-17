@@ -9,7 +9,7 @@ from scripts.check_onec import CheckIntentPlanner, CheckPlanner
 from services.onec_data.models import CASH_BALANCE, CATALOGS, MOVEMENTS
 from tests.test_onec_cash import CashFixture, DIRECTION, JANUARY, ORG, SECOND_DIRECTION
 from tests.test_onec_cash_balance import CashBalanceFixture
-from tests.test_structured_agent import intent, request
+from tests.test_structured_agent import IntentModel, intent, request
 
 
 MODES = ("structured", "tools")
@@ -47,10 +47,40 @@ async def ask(fixture, mode, question, operation, *, history="", direction=None,
 
 
 class CashFlowAgentTests(CashFixture):
+    async def test_unambiguous_difference_survives_model_refusal_and_still_uses_verified_plan(self):
+        question = "Из поступлений за январь 2025 по направлению «Разработка ПО» вычти расходы за тот же месяц по тому же направлению."
+        for status in ("unsupported", "needs_clarification"):
+            model = IntentModel(outputs=[intent(status=status, metric=None, operation=None, message="Уточните")])
+            result = await AnalyticsAgent(model, self.backend).arun(
+                question, await self.context(), current_date=date(2025, 2, 1), selected_organization_id=ORG)
+            self.assertEqual(result.status, "completed", result.message)
+            self.assertEqual(result.results[0]["data"]["total"], "70.00")
+            self.assertEqual(result.plan["steps"][0]["tool"], NET)
+            self.assertEqual(result.verification["status"], "passed")
+            self.assertEqual(next(e for e in result.trace if e["event"] == "intent")["data"]["status"], status)
+            self.assertTrue(any(e["event"] == "intent_recovery" for e in result.trace))
+
+    async def test_difference_refusal_is_kept_for_ambiguous_or_mixed_filters(self):
+        question = "Из поступлений за январь 2025 по «Разработка ПО» вычти выбытия за тот же месяц по этому направлению."
+        for variant in (question.replace("тот же месяц", "1 февраля 2025"),
+                        question.replace("январь 2025", "первый квартал 2025"),
+                        question.replace("Из поступлений", "Из поступлений в процентах"),
+                        question.replace("этому направлению", "Обучению"),
+                        question.replace("направлению", "направлению без налогов"),
+                        question.replace("Разработка ПО", "Разработка игр"),
+                        question.replace("январь 2025", "месяц"),
+                        question.replace("вычти", "не вычти"),
+                        question.replace("поступлений", "расходов").replace("выбытия", "поступления")):
+            model = IntentModel(outputs=[intent(status="unsupported", metric=None, operation=None)])
+            result = await AnalyticsAgent(model, self.backend).arun(
+                variant, await self.context(), current_date=date(2025, 2, 1), selected_organization_id=ORG)
+            self.assertIsNone(result.plan, variant)
+            self.assertFalse(self.reads(MOVEMENTS), variant)
+
     async def test_signed_flow_comparison_by_direction(self):
         for mode in MODES:
             with self.subTest(mode=mode):
-                question = "Сравни чистый денежный поток по направлению «Разработка ПО» за январь 2025 и февраль 2025"
+                question = "Сравни чистый денежный поток по направлению «Разработка ПО» за январь 2025 и февраль 2025. Построй график."
                 result = await ask(self, mode, question, NET, direction=DIRECTION if mode == "tools" else "Разработка ПО",
                                    spans=("январь 2025", "февраль 2025"), periods=(JANUARY, FEBRUARY), chart="line")
                 expected = Expected(status="completed", totals=["70.00", "-15.00"], tools=[NET, NET],

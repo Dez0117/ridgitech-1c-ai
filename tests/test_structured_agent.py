@@ -60,6 +60,11 @@ def run(question, output, *, selected="demo-org", history="", backend=None):
     ("31 января 2025", "2025-01-31", "2025-02-01"),
     ("31.01.2025", "2025-01-31", "2025-02-01"),
     ("с 15 по 20 января 2025 включительно", "2025-01-15", "2025-01-21"),
+    ("за 1–15 марта 2025", "2025-03-01", "2025-03-16"),
+    ("16 - 31 декабря 2025", "2025-12-16", "2026-01-01"),
+    ("28—29 февраля 2024", "2024-02-28", "2024-03-01"),
+    ("1‑2 мая 2025", "2025-05-01", "2025-05-03"),
+    ("2025-01-31", "2025-01-31", "2025-02-01"),
     ("с 15.01.2025 по 20.01.2025", "2025-01-15", "2025-01-21"),
     ("с 2025-01-15 до 2025-01-21", "2025-01-15", "2025-01-21"),
     ("Поступления с 1 января по 31 марта 2025 включительно", "2025-01-01", "2025-04-01"),
@@ -102,6 +107,7 @@ def test_calendar_resolves_both_range_endpoints(text, start, end):
     "с 1 января 2025 до закрытия проекта", "с даты договора до вчерашнего дня",
     "с 1 января 2025", "Расходы до сегодняшнего дня",
     "с 30 февраля 2025 до сегодняшнего дня", "с 01.01.2025 по", "с 5 февраля 2025 до сегодня",
+    "31–1 марта 2025", "28-29 февраля 2025", "0–15 января 2025", "1—15 января",
 ])
 def test_unresolved_range_never_becomes_a_single_day_or_month(text):
     with pytest.raises(DateClarification):
@@ -113,6 +119,17 @@ def test_calendar_compares_ranges_without_losing_a_boundary():
     assert resolve_period(question, date(2025, 2, 1)) == [
         {"start": "2025-01-01", "end_exclusive": "2025-02-01"},
         {"start": "2024-11-01", "end_exclusive": "2024-12-01"},
+    ]
+
+
+def test_comparison_preserves_both_halves_of_month_in_executed_plan():
+    question = ("Сравни поступления по направлению «Разработка ПО» за 1–15 марта 2025 "
+                "и за 16–31 марта 2025. Покажи обе суммы и первую минус вторую.")
+    result = run(question, intent(requests=[request("1–15 марта 2025"), request("16–31 марта 2025")]))
+    assert result.status == "completed"
+    assert [step["arguments"]["period"] for step in result.plan["steps"]] == [
+        {"start": "2025-03-01", "end_exclusive": "2025-03-16"},
+        {"start": "2025-03-16", "end_exclusive": "2025-04-01"},
     ]
 
 
@@ -348,7 +365,7 @@ def test_top_comparison_labels_each_period_and_uses_full_turnovers():
 
 
 def test_top_labels_include_the_counterparty_when_comparing_filtered_periods():
-    result = run("Сравни топ-1 по продажам по направлению Разработка ПО за январь 2025 и январь 2024.",
+    result = run("Сравни топ-1 по продажам по направлению Разработка ПО за январь 2025 и январь 2024 на диаграмме.",
                  intent(operation="get_top_counterparties", metric="demo_sales", limit=1, chart="bar",
                         requests=[request()]))
     expected = Expected(status="completed", chart_type="bar")

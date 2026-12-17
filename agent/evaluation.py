@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import BaseModel, ConfigDict, Field
 
-from services.onec_data.models import BALANCE_METRICS, BALANCE_REGISTERS, SALES, SALES_METRIC_ID
+from services.onec_data.models import BALANCE_METRICS, BALANCE_REGISTERS, METRIC_ID, MOVEMENTS, SALES, SALES_METRIC_ID
 from tools import BackendError, create_tools
 from tools._models import AS_OF_TOOLS
 from .fixture_backend import FixtureBackend
@@ -113,6 +113,7 @@ def source_matches_metric(record, source):
                 and source.get("filters") == arguments.get("filters", {})
                 and source.get("group_by") == groups and source.get("limit") == arguments.get("limit"))
     return (record["tool"] == "get_cash_receipts_by_direction"
+            and arguments.get("metric_id") == METRIC_ID and source.get("entity") == MOVEMENTS
             and source.get("mandatory_filters") == {"active": True, "movement_kind": "Поступление"})
 
 
@@ -162,7 +163,7 @@ def cash_labels_match(records, charts):
     return expected == [point.get("label") for chart in charts for point in chart.get("points", [])]
 
 
-def grade(result, expected):
+def grade(result, expected, *, exact_arguments=False):
     checks = {"status": result.status == expected.status}
     ranking = any(row.get("tool") == "get_top_counterparties" for row in result.results)
     if expected.chart_type:
@@ -203,6 +204,9 @@ def grade(result, expected):
         checks["tools"] = [row["tool"] for row in result.results] == expected.tools
     if expected.totals:
         checks["totals"] = [row["data"].get("total") for row in result.results] == expected.totals
+    if exact_arguments and expected.arguments:
+        checks["exact_arguments"] = [row["arguments"] for row in result.results] == [
+            item["arguments"] for item in expected.arguments]
     unmatched = list(result.results)
     for i, expectation in enumerate(expected.arguments):
         match = next((j for j, record in enumerate(unmatched) if contains(record, expectation)), None)
@@ -346,11 +350,21 @@ def summarize(records):
 async def evaluate(model, cases, *, settings, output, provider_config, prompt=None, timeout=60, repeat=1, progress=None,
                    backend="fixture", onec_url="http://127.0.0.1:8011", onec_token="", allow_demo_metrics=False,
                    reference=None, snapshot=None):
-    if backend not in {"fixture", "onec", "onec-snapshot"}:
+    if backend not in {"fixture", "onec", "onec-snapshot", "onec-replay"}:
         raise ValueError("Unknown evaluation backend")
+    v3 = (reference or {}).get("version") in {"onec-golden-v3", "onec-acceptance-v3"}
+    if v3:
+        if backend not in {"onec", "onec-replay"} or not allow_demo_metrics:
+            raise ValueError("Для golden-v3 нужен --backend onec-replay или onec с --allow-demo.")
+
     def make_backend(case=None):
         if backend == "fixture":
             return FixtureBackend(max_rows=case.max_rows if case else 1000)
+        if backend == "onec-replay":
+            if snapshot is None:
+                raise ValueError("Для onec-replay нужен --snapshot с папкой сохранённых страниц 1С.")
+            from .onec_replay import ReplayBackend
+            return ReplayBackend(snapshot)
         if backend == "onec-snapshot":
             if snapshot is None:
                 raise ValueError("Для onec-snapshot нужен --snapshot с папкой захваченных данных.")
@@ -390,8 +404,9 @@ async def evaluate(model, cases, *, settings, output, provider_config, prompt=No
     (output / "cases.jsonl").write_text("".join(case.model_dump_json() + "\n" for case in cases), encoding="utf-8")
     write_json(output / "manifest.json", {"created_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(),
         "provider": provider_config, "agent": settings.model_dump(), "timeout_seconds": timeout, "repeat": repeat,
-        "backend": {"fixture": "synthetic", "onec": "onec_live", "onec-snapshot": "onec_snapshot"}[backend], "dataset_hash": dataset_hash,
-        "dataset_hash_kind": "catalog_only_not_rows" if backend == "onec" else "records",
+        "backend": {"fixture": "synthetic", "onec": "onec_live", "onec-snapshot": "onec_snapshot",
+                    "onec-replay": "onec_replay"}[backend], "dataset_hash": dataset_hash,
+        "dataset_hash_kind": "catalog_only_not_rows" if backend == "onec" else "pages" if backend == "onec-replay" else "records",
         "allow_demo_metrics": allow_demo_metrics, "reference": reference,
         "cases_hash": hashlib.sha256((output / "cases.jsonl").read_bytes()).hexdigest(),
         "code_hash": code_hash(), "git": git_info(),
@@ -425,7 +440,8 @@ async def evaluate(model, cases, *, settings, output, provider_config, prompt=No
                 record = {"run_key": f"{case.id}#{repetition}", "case_id": case.id, "question": case.question,
                           "input": case.model_dump(mode="json", exclude={"expect"}),
                           "expected": case.expect.model_dump(mode="json"), "result": result.model_dump(mode="json"),
-                          "category": case.category, "grade": grade(result, case.expect), "backend_calls": source.calls}
+                          "category": case.category, "grade": grade(result, case.expect, exact_arguments=v3),
+                          "backend_calls": source.calls}
                 if backend == "onec":
                     record["onec"] = onec_timing(result, context_seconds)
                 records.append(record)
